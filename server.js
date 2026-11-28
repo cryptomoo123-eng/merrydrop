@@ -23,7 +23,16 @@ const CFG = {
 if (CFG.dev && !CFG.adminToken) CFG.adminToken = 'dev'
 if (!CFG.dev && (!CFG.botToken || !CFG.adminToken)) { console.error('[merrydrop] BOT_TOKEN and ADMIN_TOKEN are required (set DEV=1 for local testing)'); process.exit(1) }
 
-const db = await openStore()
+// Fail with a plain-English reason (never the connection string) so the host's logs say what to fix.
+const db = await openStore().catch(e => {
+  const m = String(e?.message || e)
+  const hint = /auth|bad auth|authentication/i.test(m) ? 'MongoDB rejected the username or password in MONGODB_URI.'
+    : /whitelist|ENOTFOUND|querySrv|Server selection timed out|ECONNREFUSED|timed out/i.test(m) ? 'Could not reach MongoDB. In Atlas > Network Access, allow 0.0.0.0/0, and check the cluster address in MONGODB_URI.'
+    : /Invalid scheme|URI|parse/i.test(m) ? 'MONGODB_URI is not a valid connection string (it must start with mongodb+srv:// and contain no < > placeholders).'
+    : 'Could not open the database.'
+  console.error(`[merrydrop] STARTUP FAILED: ${hint}\n[merrydrop] driver said: ${m.replace(/mongodb(\+srv)?:\/\/[^@\s]+@/g, 'mongodb$1://***@')}`)
+  process.exit(1)
+})
 if (!(await db.findOne('meta', { id: 'budget' }))) await db.insert('meta', { id: 'budget', spent: 0 })
 
 const now = () => new Date().toISOString()
