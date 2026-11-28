@@ -191,7 +191,6 @@ form { display: grid; gap: 12px; }
     <svg class="tree" viewBox="0 0 100 120" aria-hidden="true"><path d="M50 6 80 50H64l24 34H66l20 26H14l20-26H12l24-34H20z" fill="currentColor" opacity=".35"/><path d="M50 0l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#ffc94a"/></svg>
     <div class="label">Your balance</div>
     <div class="amount"><small>₦</small><span id="bal">0</span></div>
-    <div class="muted" id="todayLine">Earned today: ₦0</div>
     <div class="pool">
       <div class="row" style="justify-content:space-between"><span class="muted">Christmas pool</span><span class="muted" id="poolText">…</span></div>
       <div class="bar"><b id="poolBar" style="width:100%"></b></div>
@@ -206,12 +205,14 @@ form { display: grid; gap: 12px; }
   <section id="tab-invite" hidden>
     <div class="sec-h"><h2>Invite friends</h2></div>
     <div class="card">
-      <p style="margin:0 0 10px">Earn <b style="color:var(--gold)" id="refBonus">₦50</b> for every friend who joins with your link and completes their first task.</p>
+      <p style="margin:0 0 8px">Earn <b style="color:var(--gold)" id="refBonus">₦100</b> for every real friend who joins with your link, joins our channel and completes <b id="refTasks">3</b> tasks.</p>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">Every referral is checked automatically. Fake accounts, duplicate accounts and self-invites are detected and never paid, and can get your account suspended.</p>
       <div class="reflink" id="refLink">…</div>
       <div class="row" style="margin-top:12px"><button class="btn gold" id="shareBtn"><span data-icon="share"></span>Share link</button><button class="btn ghost" id="copyBtn"><span data-icon="copy"></span>Copy</button></div>
     </div>
     <div class="stats">
       <div class="card stat"><span class="label">Friends joined</span><b id="refCount">0</b></div>
+      <div class="card stat"><span class="label">Verified &amp; paid</span><b id="refPaid">0</b></div>
       <div class="card stat"><span class="label">Earned from invites</span><b id="refEarned">₦0</b></div>
     </div>
   </section>
@@ -372,13 +373,14 @@ function countTo(target) {
 async function loadMe() {
   ME = await api('/me')
   countTo(ME.user.balance)
-  $('todayLine').textContent = `Earned today: ${naira(ME.user.todayEarned)} of ${naira(ME.config.dailyCap)}`
   const pct = ME.pool.total ? ME.pool.left / ME.pool.total * 100 : 0
   $('poolBar').style.width = Math.max(2, pct) + '%'
   $('poolText').textContent = `${naira(ME.pool.left)} left`
   $('refBonus').textContent = naira(ME.config.refBonus)
   $('refLink').textContent = ME.refLink
   $('refCount').textContent = ME.user.refCount
+  $('refPaid').textContent = ME.user.refPaidCount || 0
+  $('refTasks').textContent = ME.config.refMinTasks
   $('refEarned').textContent = naira(ME.user.refEarned)
   $('minLine').textContent = `Min ${naira(ME.config.minWithdraw)}`
   const p = ME.pendingWithdrawal

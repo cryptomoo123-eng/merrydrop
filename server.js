@@ -14,7 +14,9 @@ const CFG = {
   appUrl: env('APP_URL', '').replace(/\/$/, ''),
   adminToken: env('ADMIN_TOKEN', ''),
   minWithdraw: Number(env('MIN_WITHDRAW', 1000)),   // naira
-  refBonus: Number(env('REF_BONUS', 50)),           // naira, paid when the invited friend completes their first task
+  refBonus: Number(env('REF_BONUS', 100)),          // naira per real referral (see payReferral for what "real" means)
+  refMinTasks: Number(env('REF_MIN_TASKS', 3)),     // tasks the friend must finish (channel join included) before the referral counts
+  refDailyMax: Number(env('REF_DAILY_MAX', 20)),    // referrals one person can be paid automatically per day; more go to review
   budget: Number(env('BUDGET', 1000000)),           // total naira the app may ever credit
   dailyCap: Number(env('DAILY_CAP', 2000)),         // max naira one user can earn per day
   visitSeconds: Number(env('VISIT_SECONDS', 15)),   // time a link task must be open before it can be claimed
@@ -67,7 +69,9 @@ async function signIn(req) {
   else tg = verifyInitData(req.get('x-init-data'))
   if (!tg || !tg.user?.id) throw new UserError('Open MerryDrop from Telegram to sign in.', 401)
   const tgId = Number(tg.user.id)
+  const net = netPrint(req)
   let user = await db.findOne('users', { tgId })
+  if (user && user.lastNet !== net) { await db.update('users', { tgId }, { $set: { lastNet: net } }); user.lastNet = net }
   if (!user) {
     // Referral: from the mini app start param, or remembered from the bot's /start
     const pending = await db.findOne('meta', { id: 'ref:' + tgId })
@@ -76,7 +80,9 @@ async function signIn(req) {
     user = {
       tgId, name: [tg.user.first_name, tg.user.last_name].filter(Boolean).join(' '), username: tg.user.username || '',
       balance: 0, earned: 0, dayKey: today(), dayEarned: 0, referredBy: referrer ? referrer.tgId : null, refPaid: false,
-      refCount: 0, refEarned: 0, banned: false, createdAt: now(),
+      refStatus: referrer ? 'waiting' : null, refFlags: [],
+      refCount: 0, refEarned: 0, refPaidCount: 0, banned: false, createdAt: now(),
+      net, lastNet: net, device: devicePrint(req), premium: !!tg.user.is_premium, hasUsername: !!tg.user.username,
     }
     await db.insert('users', user)
     if (referrer) await db.update('users', { tgId: referrer.tgId }, { $inc: { refCount: 1 } })
@@ -98,16 +104,47 @@ async function credit(tgId, amount, reason, { skipCap = false } = {}) {
   console.log(`[credit] ${tgId} +₦${amount} ${reason}`)
 }
 
+/* ── Referrals: only real people get paid ──────────────────────────────────
+   A referral pays once the friend (1) has joined the channel, (2) finished REF_MIN_TASKS tasks, and (3) is still in the
+   channel. Then it is screened: same network or device as the referrer, several friends from one network, or more
+   than REF_DAILY_MAX in a day sends it to admin review instead of paying. IPs are never stored, only salted hashes. */
+const salted = s => crypto.createHash('sha256').update(String(s) + CFG.botToken).digest('hex').slice(0, 16)
+const clientIp = req => String(req.get('x-forwarded-for') || req.socket.remoteAddress || '').split(',')[0].trim()
+const netPrint = req => salted('net:' + clientIp(req))
+const devicePrint = req => salted('dev:' + (req.get('user-agent') || '') + '|' + (req.get('accept-language') || ''))
+
 async function onTaskApproved(tgId) {
-  // Referral bonus is paid once, when the invited user completes their first task, so empty sign-ups earn nothing
   const user = await db.findOne('users', { tgId })
-  if (!user?.referredBy || user.refPaid) return
-  await db.update('users', { tgId }, { $set: { refPaid: true } })
+  if (!user?.referredBy || user.refPaid || ['review', 'rejected'].includes(user.refStatus)) return
+  if (!(await requiredDone(tgId))) return
+  if ((await db.count('completions', { userId: tgId, status: 'approved' })) < CFG.refMinTasks) return
+  let inChannel = false
+  try { inChannel = CFG.dev ? true : await isMember(REQ.chat, tgId) } catch { return } // try again on their next task
+  if (!inChannel) return
+  const referrer = await db.findOne('users', { tgId: user.referredBy }); if (!referrer || referrer.banned) return
+  const flags = []
+  if ([referrer.net, referrer.lastNet].includes(user.net) || [referrer.net, referrer.lastNet].includes(user.lastNet)) flags.push('Same internet connection as the referrer')
+  if (user.device && user.device === referrer.device && flags.length) flags.push('Same phone/browser as the referrer')
+  const siblings = (await db.find('users', { referredBy: referrer.tgId })).filter(u => u.tgId !== tgId)
+  const sameNet = siblings.filter(u => u.net === user.net || (u.lastNet && u.lastNet === user.lastNet)).length
+  if (sameNet >= 2) flags.push(`${sameNet} other invited accounts share this connection`)
+  const paidToday = siblings.filter(u => u.refStatus === 'paid' && u.refPaidDay === today()).length
+  if (paidToday >= CFG.refDailyMax) flags.push(`Referrer already has ${paidToday} paid referrals today`)
+  if (flags.length) {
+    await db.update('users', { tgId }, { $set: { refStatus: 'review', refFlags: flags, refQueuedAt: now() } })
+    console.warn(`[referral] ${tgId} → ${referrer.tgId} held for review: ${flags.join('; ')}`)
+    return
+  }
+  await payReferral(user, referrer)
+}
+async function payReferral(user, referrer) {
+  const locked = await db.updateIf('users', { tgId: user.tgId, refPaid: false }, { $set: { refPaid: true, refStatus: 'paid', refPaidDay: today(), refPaidAt: now() } })
+  if (!locked) return
   try {
-    await credit(user.referredBy, CFG.refBonus, `referral ${tgId}`, { skipCap: true })
-    await db.update('users', { tgId: user.referredBy }, { $inc: { refEarned: CFG.refBonus } })
-    tgSend(user.referredBy, `Your friend ${user.name} finished their first task. +₦${CFG.refBonus} added to your MerryDrop balance.`)
-  } catch (e) { console.warn('[referral]', e.message) }
+    await credit(referrer.tgId, CFG.refBonus, `referral ${user.tgId}`, { skipCap: true })
+    await db.update('users', { tgId: referrer.tgId }, { $inc: { refEarned: CFG.refBonus, refPaidCount: 1 } })
+    tgSend(referrer.tgId, `Your friend ${user.name} is verified. +₦${CFG.refBonus} added to your MerryDrop balance.`)
+  } catch (e) { await db.update('users', { tgId: user.tgId }, { $set: { refPaid: false, refStatus: 'waiting' } }); console.warn('[referral]', e.message) }
 }
 
 /* ── Telegram Bot API ───────────────────────────────────────────────────── */
@@ -170,7 +207,7 @@ const admin = fn => h(async req => {
   return fn(req)
 })
 
-const publicUser = u => ({ tgId: u.tgId, name: u.name, username: u.username, balance: u.balance, earned: u.earned, refCount: u.refCount, refEarned: u.refEarned, todayEarned: u.dayKey === today() ? u.dayEarned : 0 })
+const publicUser = u => ({ tgId: u.tgId, name: u.name, username: u.username, balance: u.balance, earned: u.earned, refCount: u.refCount, refEarned: u.refEarned, refPaidCount: u.refPaidCount || 0, todayEarned: u.dayKey === today() ? u.dayEarned : 0 })
 
 app.get('/api/health', h(async () => ({ ok: true, time: now() })))
 
@@ -178,7 +215,7 @@ app.get('/api/me', authed(async (req, user) => {
   const budget = await db.findOne('meta', { id: 'budget' })
   return {
     user: publicUser(user),
-    config: { minWithdraw: CFG.minWithdraw, refBonus: CFG.refBonus, dailyCap: CFG.dailyCap, visitSeconds: CFG.visitSeconds },
+    config: { minWithdraw: CFG.minWithdraw, refBonus: CFG.refBonus, refMinTasks: CFG.refMinTasks, dailyCap: CFG.dailyCap, visitSeconds: CFG.visitSeconds },
     refLink: `https://t.me/${CFG.botUsername}?start=ref_${user.tgId}`,
     pool: { left: Math.max(0, CFG.budget - budget.spent), total: CFG.budget },
     pendingWithdrawal: await db.findOne('withdrawals', { tgId: user.tgId, status: 'pending' }),
@@ -276,6 +313,8 @@ app.get('/api/admin/stats', admin(async () => {
     users: await db.count('users', {}), today: await db.count('users', { createdAt: { $gte: today() } }),
     spent: budget.spent, budget: CFG.budget, balances: await db.sum('users', {}, 'balance'),
     pendingProofs: await db.count('completions', { status: 'pending' }),
+    referralsToReview: await db.count('users', { refStatus: 'review' }),
+    referralsPaid: await db.count('users', { refStatus: 'paid' }),
     pendingWithdrawals: await db.count('withdrawals', { status: 'pending' }), pendingAmount: await db.sum('withdrawals', { status: 'pending' }, 'amount'),
     paidOut: await db.sum('withdrawals', { status: 'paid' }, 'amount'),
   }
@@ -353,6 +392,23 @@ app.get('/api/admin/users', admin(async req => {
   if (!q) return db.find('users', {}, { sort: { earned: -1 }, limit: 50 })
   const byId = Number(q) ? await db.find('users', { tgId: Number(q) }) : []
   return byId.length ? byId : db.find('users', { username: q }, { limit: 20 })
+}))
+app.get('/api/admin/referrals', admin(async req => {
+  const list = await db.find('users', { refStatus: req.query.status || 'review' }, { sort: { refQueuedAt: 1 }, limit: 300 })
+  const out = []
+  for (const u of list) {
+    const r = await db.findOne('users', { tgId: u.referredBy })
+    out.push({ tgId: u.tgId, name: u.name, username: u.username, premium: u.premium, createdAt: u.createdAt, flags: u.refFlags || [],
+      tasksDone: await db.count('completions', { userId: u.tgId, status: 'approved' }),
+      referrer: r ? { tgId: r.tgId, name: r.name, username: r.username, refCount: r.refCount, refPaidCount: r.refPaidCount || 0 } : null })
+  }
+  return out
+}))
+app.post('/api/admin/referrals/:tgId/:action', admin(async req => {
+  const u = await db.findOne('users', { tgId: Number(req.params.tgId) }); if (!u || u.refStatus !== 'review') throw new UserError('Nothing to review for this user')
+  if (req.params.action === 'approve') { const r = await db.findOne('users', { tgId: u.referredBy }); if (!r) throw new UserError('Referrer not found'); await payReferral(u, r); return { ok: true } }
+  if (req.params.action === 'reject') { await db.update('users', { tgId: u.tgId }, { $set: { refStatus: 'rejected', refPaid: true } }); return { ok: true } }
+  throw new UserError('Unknown action')
 }))
 app.post('/api/admin/users/:tgId/:action', admin(async req => {
   const banned = req.params.action === 'ban'

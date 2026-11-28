@@ -45,7 +45,7 @@ label { display: grid; gap: 4px; font-size: 12px; color: var(--mist); }
   <div id="app" hidden>
     <div class="tabs">
       <button data-t="overview" class="on">Overview</button><button data-t="tasks">Tasks</button>
-      <button data-t="proofs">Proofs</button><button data-t="withdrawals">Withdrawals</button><button data-t="users">Users</button>
+      <button data-t="proofs">Proofs</button><button data-t="referrals">Referrals</button><button data-t="withdrawals">Withdrawals</button><button data-t="users">Users</button>
     </div>
 
     <section id="t-overview" style="margin-top:14px"><div class="stats" id="stats"></div></section>
@@ -72,6 +72,12 @@ label { display: grid; gap: 4px; font-size: 12px; color: var(--mist); }
 
     <section id="t-proofs" hidden style="margin-top:14px">
       <div class="card tbl"><table><thead><tr><th>User</th><th>Task</th><th>Proof</th><th>Reward</th><th></th></tr></thead><tbody id="proofRows"></tbody></table></div>
+    </section>
+
+    <section id="t-referrals" hidden style="margin-top:14px;display:grid;gap:10px">
+      <div class="row"><select id="rStatus" style="max-width:220px"><option value="review">Held for review</option><option value="paid">Paid</option><option value="rejected">Rejected</option><option value="waiting">Not qualified yet</option></select>
+        <span class="muted">Referrals pay automatically when the friend joins the channel and finishes the required tasks. Suspicious ones wait here.</span></div>
+      <div class="card tbl"><table><thead><tr><th>Invited friend</th><th>Invited by</th><th>Why held</th><th>Tasks</th><th></th></tr></thead><tbody id="rRows"></tbody></table></div>
     </section>
 
     <section id="t-withdrawals" hidden style="margin-top:14px;display:grid;gap:10px">
@@ -109,7 +115,7 @@ async function boot() {
 async function stats() {
   const s = await api('/stats')
   const items = [['Users', s.users], ['Joined today', s.today], ['Credited so far', naira(s.spent)], ['Budget left', naira(s.budget - s.spent)],
-    ['Unwithdrawn balances', naira(s.balances)], ['Proofs to review', s.pendingProofs], ['Withdrawals to pay', `${s.pendingWithdrawals} · ${naira(s.pendingAmount)}`], ['Paid out', naira(s.paidOut)]]
+    ['Unwithdrawn balances', naira(s.balances)], ['Proofs to review', s.pendingProofs], ['Referrals to review', s.referralsToReview], ['Referrals paid', s.referralsPaid], ['Withdrawals to pay', `${s.pendingWithdrawals} · ${naira(s.pendingAmount)}`], ['Paid out', naira(s.paidOut)]]
   $('stats').innerHTML = items.map(([k, v]) => `<div class="card stat"><span class="muted">${k}</span><b>${v}</b></div>`).join('')
 }
 async function tasks() {
@@ -144,6 +150,15 @@ async function withdrawals() {
   })
 }
 $('wStatus').onchange = withdrawals
+async function referrals() {
+  const st = $('rStatus').value, list = await api('/referrals?status=' + st)
+  $('rRows').innerHTML = list.map(r => `<tr><td>${esc(r.name)}<div class="muted">@${esc(r.username) || '—'} · ${r.tgId}${r.premium ? ' · Premium' : ''}</div><div class="muted">joined ${new Date(r.createdAt).toLocaleString()}</div></td>
+    <td>${r.referrer ? `${esc(r.referrer.name)}<div class="muted">@${esc(r.referrer.username) || '—'} · ${r.referrer.tgId}</div><div class="muted">${r.referrer.refCount} invited · ${r.referrer.refPaidCount} paid</div>` : '—'}</td>
+    <td>${r.flags.map(f => `<div class="flag">${esc(f)}</div>`).join('') || '<span class="muted">—</span>'}</td><td>${r.tasksDone}</td>
+    <td>${st === 'review' ? `<div class="row"><button class="btn ok" data-r="approve" data-id="${r.tgId}">Pay</button><button class="btn no" data-r="reject" data-id="${r.tgId}">Reject</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">None.</td></tr>'
+  document.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api(`/referrals/${b.dataset.id}/${b.dataset.r}`, { method: 'POST' }); toast('Done'); referrals(); stats() } catch (e) { toast(e.message); b.disabled = false } })
+}
+$('rStatus').onchange = referrals
 async function users(q = '') {
   const list = await api('/users?q=' + encodeURIComponent(q))
   $('uRows').innerHTML = list.map(u => `<tr><td>${esc(u.name)}<div class="muted">@${esc(u.username)} · ${u.tgId}</div></td><td>${naira(u.balance)}</td><td>${naira(u.earned)}</td><td>${u.refCount}</td><td class="muted">${new Date(u.createdAt).toLocaleDateString()}</td>
@@ -151,7 +166,7 @@ async function users(q = '') {
   document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => { await api(`/users/${b.dataset.id}/${b.dataset.u}`, { method: 'POST' }); users($('uq').value) })
 }
 $('uSearch').onsubmit = e => { e.preventDefault(); users($('uq').value) }
-const LOAD = { overview: stats, tasks, proofs, withdrawals, users: () => users() }
+const LOAD = { overview: stats, tasks, proofs, referrals, withdrawals, users: () => users() }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b))
   for (const k of Object.keys(LOAD)) $('t-' + k).hidden = k !== b.dataset.t
