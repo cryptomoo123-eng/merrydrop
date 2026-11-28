@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>MerryDrop</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Baloo+2:wght@500;600;700;800&display=swap">
+<style>
+/* MerryDrop: midnight pine sky, cranberry, candle-gold. Display: Mountains of Christmas. Body + numbers: Baloo 2. */
+:root {
+  --night: #061410; --pine: #0c2a1e; --pine2: #12392a; --line: #22513d; --snow: #f6f8f3; --mist: #a7c0b2;
+  --berry: #e3263f; --berry2: #ff5d71; --gold: #ffc94a; --gold2: #ffe7a3; --ok: #3ddc97; --ice: #9ad8ff;
+  --xmas: "Mountains of Christmas", "Baloo 2", cursive; --body: "Baloo 2", system-ui, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--night); color: var(--snow); font-family: var(--body); font-size: 16px; }
+body { min-height: 100vh; overflow-x: hidden; padding: 0 max(16px, env(safe-area-inset-left)) 100px max(16px, env(safe-area-inset-right));
+  background: radial-gradient(120% 55% at 50% -8%, #1d4f3a 0%, var(--night) 62%) fixed; }
+svg.i { width: 1em; height: 1em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.15em; flex: none; }
+#snow, #fx { position: fixed; inset: 0; pointer-events: none; }
+#snow { z-index: 0; } #fx { z-index: 30; }
+main { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding-top: 34px; }
+h1, h2, .xmas { font-family: var(--xmas); font-weight: 700; margin: 0; }
+
+/* String lights across the top */
+.lights { position: fixed; top: 0; left: 0; right: 0; height: 34px; z-index: 6; pointer-events: none; }
+.lights svg { width: 100%; height: 34px; overflow: visible; }
+.bulb { transform-box: fill-box; transform-origin: center top; animation: glow 1.6s ease-in-out infinite, sway 3s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { opacity: .35; filter: none } 50% { opacity: 1; filter: drop-shadow(0 0 6px currentColor) } }
+@keyframes sway { 0%, 100% { transform: rotate(-8deg) } 50% { transform: rotate(8deg) } }
+
+/* Santa's sleigh crossing the sky */
+.sky { position: fixed; top: 0; left: 0; right: 0; height: 44px; z-index: 5; pointer-events: none; overflow: hidden; }
+.sleigh { position: absolute; top: 2px; left: -260px; width: 130px; color: var(--gold2); filter: drop-shadow(0 0 8px rgba(255,201,74,.6)); animation: fly 16s linear 2.6s infinite; }
+.sleigh .trail { animation: sparkle .5s steps(2) infinite; }
+@keyframes fly { 0% { transform: translate(0, 10px) } 25% { transform: translate(calc(50vw + 130px), -6px) } 50% { transform: translate(calc(100vw + 280px), 8px) } 100% { transform: translate(calc(100vw + 280px), 8px) } }
+@keyframes sparkle { 50% { opacity: .2 } }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.logo { font-family: var(--xmas); font-weight: 700; font-size: clamp(26px, 8vw, 34px); line-height: 1; white-space: nowrap; display: flex; align-items: center; gap: 6px; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.logo span { color: var(--berry2); }
+.logo .gift { color: var(--gold); font-size: 26px; animation: wiggle 2.4s ease-in-out infinite; display: inline-flex; }
+@keyframes wiggle { 0%, 70%, 100% { transform: rotate(0) } 75% { transform: rotate(-14deg) scale(1.1) } 80% { transform: rotate(12deg) scale(1.1) } 85% { transform: rotate(-8deg) } 90% { transform: rotate(5deg) } }
+.count { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--gold2); background: rgba(255,201,74,.12); border: 1px solid rgba(255,201,74,.4); padding: 5px 9px; flex: none; border-radius: 999px; white-space: nowrap; }
+
+.card { background: linear-gradient(160deg, var(--pine2), var(--pine)); border: 1px solid var(--line); border-radius: 22px; padding: 18px; }
+.balance { margin-top: 16px; position: relative; overflow: hidden; border: 2px solid transparent;
+  background: linear-gradient(160deg, var(--pine2), var(--pine)) padding-box, repeating-linear-gradient(135deg, var(--berry) 0 10px, var(--snow) 10px 20px) border-box; animation: cane 3s linear infinite; background-size: auto, 200% 200%; }
+@keyframes cane { to { background-position: 0 0, 56px 56px } }
+.balance .tree { position: absolute; right: 10px; bottom: -6px; width: 92px; color: #2fae6b; opacity: .9; }
+.label { font-size: 12px; color: var(--mist); text-transform: uppercase; letter-spacing: .1em; font-weight: 700; }
+.amount { font-weight: 800; font-size: 46px; line-height: 1.05; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.amount small { font-size: 24px; color: var(--gold); margin-right: 2px; }
+.row { display: flex; gap: 10px; align-items: center; }
+.muted { color: var(--mist); font-size: 14px; }
+.pool { margin-top: 14px; position: relative; z-index: 1; max-width: 72%; }
+.bar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 6px; }
+.bar b { display: block; height: 100%; border-radius: 99px; background: repeating-linear-gradient(-45deg, var(--berry) 0 8px, #ff7a8b 8px 16px); animation: barmove 1s linear infinite; background-size: 22px 22px; transition: width .8s ease; }
+@keyframes barmove { to { background-position: 22px 0 } }
+
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; justify-content: center; gap: 6px;
+  padding: 10px max(16px, env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom)); background: rgba(6,20,16,.94); backdrop-filter: blur(10px); border-top: 1px solid var(--line); }
+.tabs button { flex: 1; max-width: 170px; background: none; border: 0; color: var(--mist); font: 700 14px var(--body); padding: 8px; border-radius: 14px; display: grid; gap: 2px; justify-items: center; }
+.tabs button svg { font-size: 22px; }
+.tabs button.on { color: var(--snow); background: rgba(227,38,63,.2); }
+.tabs button.on svg { color: var(--gold); animation: pop .4s ease; }
+@keyframes pop { 50% { transform: scale(1.3) rotate(-8deg) } }
+
+section { margin-top: 22px; display: grid; gap: 12px; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; }
+.sec-h h2 { font-size: 32px; line-height: 1; }
+#tasks { display: grid; gap: 12px; }
+.task { display: grid; grid-template-columns: 46px minmax(0,1fr) auto; gap: 12px; align-items: center; padding: 14px; animation: rise .5s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px) } }
+.ico { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; font-size: 22px; background: rgba(255,255,255,.06); color: var(--gold); }
+.ico.telegram { color: var(--ice); } .ico.proof { color: var(--berry2); }
+.task h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; }
+.brand { font-size: 13px; color: var(--mist); }
+.reward { font-weight: 800; color: var(--gold); font-size: 19px; text-align: right; white-space: nowrap; }
+.task .act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.task .act > .note { flex-basis: 100%; }
+.btn { appearance: none; border: 0; border-radius: 14px; padding: 12px 14px; font: 800 15px var(--body); cursor: pointer; color: #fff; background: var(--berry); flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 0 #9c1428; transition: transform .08s; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #9c1428; }
+.btn.ghost { background: rgba(255,255,255,.08); color: var(--snow); box-shadow: 0 4px 0 rgba(0,0,0,.35); }
+.btn.gold { background: var(--gold); color: #2a1b00; box-shadow: 0 4px 0 #b58312; }
+.btn:disabled { opacity: .5; }
+.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; padding: 6px 12px; border-radius: 99px; }
+.pill.ok { background: rgba(61,220,151,.15); color: var(--ok); }
+.pill.wait { background: rgba(255,201,74,.15); color: var(--gold2); }
+.pill.no { background: rgba(227,38,63,.18); color: var(--berry2); }
+input, select { width: 100%; padding: 13px 14px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0,0,0,.28); color: var(--snow); font: 600 16px var(--body); }
+label { display: grid; gap: 6px; font-size: 14px; color: var(--mist); font-weight: 700; }
+form { display: grid; gap: 12px; }
+.empty { text-align: center; padding: 30px 16px; color: var(--mist); display: grid; justify-items: center; gap: 8px; }
+.empty svg { font-size: 40px; color: var(--gold); }
+.spin { animation: spin 2.4s linear infinite; } @keyframes spin { to { transform: rotate(360deg) } }
+.hist { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); gap: 10px; }
+.hist:last-child { border-bottom: 0; }
+.reflink { font-family: ui-monospace, monospace; font-size: 13px; background: rgba(0,0,0,.3); padding: 12px; border-radius: 12px; word-break: break-all; border: 1px dashed var(--line); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat { padding: 14px; } .stat b { font-size: 30px; font-weight: 800; display: block; }
+.toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%); z-index: 40; background: var(--snow); color: #0b1d15; padding: 12px 16px; border-radius: 16px; font-weight: 700; font-size: 15px; max-width: calc(100% - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.4); display: flex; gap: 8px; align-items: center; animation: toastIn .35s cubic-bezier(.2,1.6,.4,1); }
+@keyframes toastIn { from { transform: translate(-50%, 30px) scale(.8); opacity: 0 } }
+.note { font-size: 13px; color: var(--berry2); font-weight: 600; }
+
+/* Opening scene */
+#intro { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #174a35, #04100c 70%); transition: opacity .6s, visibility .6s; }
+#intro.out { opacity: 0; visibility: hidden; }
+#intro .stage { display: grid; justify-items: center; gap: 6px; text-align: center; }
+#intro svg.treeBig { width: 190px; height: 230px; overflow: visible; }
+.layer { transform-box: fill-box; transform-origin: center bottom; animation: grow .45s cubic-bezier(.2,1.5,.4,1) both; }
+.l1 { animation-delay: .1s } .l2 { animation-delay: .3s } .l3 { animation-delay: .5s }
+@keyframes grow { from { transform: scale(0) } }
+.starBig { transform-box: fill-box; transform-origin: center; animation: starIn .7s .75s cubic-bezier(.2,1.6,.4,1) both, twinkle 1s 1.5s ease-in-out infinite; }
+@keyframes starIn { from { transform: scale(0) rotate(-200deg) } }
+@keyframes twinkle { 50% { filter: drop-shadow(0 0 12px #ffd35a); transform: scale(1.12) } }
+.orn { transform-box: fill-box; transform-origin: center; animation: grow .3s cubic-bezier(.2,1.8,.4,1) both; }
+#intro .hello { font-family: var(--xmas); font-size: 46px; line-height: 1; color: var(--snow); }
+#intro .hello span { display: inline-block; animation: jump .6s cubic-bezier(.2,1.6,.4,1) both; }
+@keyframes jump { from { transform: translateY(30px) scale(.4); opacity: 0 } }
+#intro .sub { font-weight: 800; color: var(--gold); letter-spacing: .12em; text-transform: uppercase; font-size: 14px; animation: rise .5s 1.9s both; }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } #snow, .sky { display: none; } }
+</style>
+</head>
+<body>
+<div id="intro" aria-hidden="true">
+  <div class="stage">
+    <svg class="treeBig" viewBox="0 0 190 230">
+      <rect x="85" y="196" width="20" height="26" rx="3" fill="#7a4a2a"/>
+      <path class="layer l1" d="M95 110 L170 200 L20 200 Z" fill="#1f8f55"/>
+      <path class="layer l2" d="M95 70 L155 150 L35 150 Z" fill="#26a463"/>
+      <path class="layer l3" d="M95 30 L140 100 L50 100 Z" fill="#2fbe73"/>
+      <path class="layer l2" d="M48 150 Q95 168 142 140" stroke="#ffc94a" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path class="layer l1" d="M34 196 Q95 214 158 186" stroke="#ffc94a" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <g>
+        <circle class="orn" style="animation-delay:.9s" cx="80" cy="92" r="7" fill="#e3263f"/>
+        <circle class="orn" style="animation-delay:1s" cx="112" cy="128" r="7" fill="#9ad8ff"/>
+        <circle class="orn" style="animation-delay:1.1s" cx="70" cy="136" r="7" fill="#ffc94a"/>
+        <circle class="orn" style="animation-delay:1.2s" cx="122" cy="178" r="7" fill="#e3263f"/>
+        <circle class="orn" style="animation-delay:1.3s" cx="62" cy="182" r="7" fill="#9ad8ff"/>
+        <circle class="orn" style="animation-delay:1.4s" cx="98" cy="162" r="7" fill="#ffc94a"/>
+      </g>
+      <path class="starBig" d="M95 4 l7 15 16 2 -12 11 3 16 -14-8 -14 8 3-16 -12-11 16-2z" fill="#ffd35a"/>
+    </svg>
+    <div class="hello" id="hello"></div>
+    <div class="sub">Earn. Withdraw. Celebrate.</div>
+  </div>
+</div>
+
+<div class="lights" aria-hidden="true"><svg id="lights" preserveAspectRatio="none"></svg></div>
+<div class="sky" aria-hidden="true">
+  <svg class="sleigh" viewBox="0 0 240 70" fill="currentColor">
+    <g class="trail"><circle cx="232" cy="44" r="2"/><circle cx="222" cy="36" r="1.5"/><circle cx="236" cy="30" r="1.2"/></g>
+    <!-- reindeer -->
+    <g>
+      <ellipse cx="30" cy="38" rx="16" ry="7"/><path d="M16 35 l-8 -10 4 0 -2 -6 M8 25 l-5 -3 M12 23 l2 -6"/><circle cx="12" cy="32" r="5"/>
+      <path d="M20 43 l-4 12 M26 44 l-1 12 M36 44 l2 11 M42 42 l5 11" stroke="currentColor" stroke-width="2.5"/>
+      <path d="M12 26 l-6 -9 M12 26 l-1 -10 M6 17 l-5 -2 M6 17 l0 -6" stroke="currentColor" stroke-width="2"/>
+      <ellipse cx="74" cy="40" rx="16" ry="7"/><circle cx="56" cy="34" r="5"/>
+      <path d="M64 45 l-4 12 M70 46 l-1 11 M80 46 l2 11 M86 44 l5 11" stroke="currentColor" stroke-width="2.5"/>
+      <path d="M56 28 l-6 -9 M56 28 l-1 -10 M50 19 l-5 -2" stroke="currentColor" stroke-width="2"/>
+    </g>
+    <path d="M44 38 L128 42 M88 40 L128 42" stroke="currentColor" stroke-width="1.5" fill="none"/>
+    <!-- sleigh with santa and sack -->
+    <path d="M128 30 h58 q10 0 10 12 v6 h-62 q-8 0 -8 -8 z"/>
+    <path d="M120 58 h80 q14 0 18 -12" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M138 50 v8 M186 50 v8" stroke="currentColor" stroke-width="3"/>
+    <circle cx="150" cy="18" r="7"/><path d="M143 14 l8 -12 9 10 z"/><circle cx="151" cy="2" r="2.5"/>
+    <rect x="143" y="22" width="16" height="12" rx="4"/>
+    <path d="M166 30 q2 -22 18 -18 q12 4 6 18 z"/>
+  </svg>
+</div>
+<canvas id="snow" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<main>
+  <div class="top">
+    <div class="logo">Merry<span>Drop</span><span class="gift" data-icon="gift"></span></div>
+    <div class="count" id="countdown"><span data-icon="tree"></span><span id="countText">Christmas</span></div>
+  </div>
+
+  <div class="card balance">
+    <svg class="tree" viewBox="0 0 100 120" aria-hidden="true"><path d="M50 6 80 50H64l24 34H66l20 26H14l20-26H12l24-34H20z" fill="currentColor" opacity=".35"/><path d="M50 0l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#ffc94a"/></svg>
+    <div class="label">Your balance</div>
+    <div class="amount"><small>₦</small><span id="bal">0</span></div>
+    <div class="muted" id="todayLine">Earned today: ₦0</div>
+    <div class="pool">
+      <div class="row" style="justify-content:space-between"><span class="muted">Christmas pool</span><span class="muted" id="poolText">…</span></div>
+      <div class="bar"><b id="poolBar" style="width:100%"></b></div>
+    </div>
+  </div>
+
+  <section id="tab-earn">
+    <div class="sec-h"><h2>Tasks</h2><span class="muted" id="taskCount"></span></div>
+    <div id="tasks"><div class="empty"><span class="spin" data-icon="snowflake"></span>Loading tasks…</div></div>
+  </section>
+
+  <section id="tab-invite" hidden>
+    <div class="sec-h"><h2>Invite friends</h2></div>
+    <div class="card">
+      <p style="margin:0 0 10px">Earn <b style="color:var(--gold)" id="refBonus">₦50</b> for every friend who joins with your link and completes their first task.</p>
+      <div class="reflink" id="refLink">…</div>
+      <div class="row" style="margin-top:12px"><button class="btn gold" id="shareBtn"><span data-icon="share"></span>Share link</button><button class="btn ghost" id="copyBtn"><span data-icon="copy"></span>Copy</button></div>
+    </div>
+    <div class="stats">
+      <div class="card stat"><span class="label">Friends joined</span><b id="refCount">0</b></div>
+      <div class="card stat"><span class="label">Earned from invites</span><b id="refEarned">₦0</b></div>
+    </div>
+  </section>
+
+  <section id="tab-wallet" hidden>
+    <div class="sec-h"><h2>Withdraw</h2><span class="muted" id="minLine"></span></div>
+    <div class="card" id="pendingBox" hidden></div>
+    <form class="card" id="wForm">
+      <label for="bank">Bank
+        <select id="bank" required>
+          <option value="">Choose your bank</option>
+          <option>Access Bank</option><option>Fidelity Bank</option><option>First Bank</option><option>FCMB</option><option>GTBank</option>
+          <option>Kuda</option><option>Moniepoint</option><option>OPay</option><option>PalmPay</option><option>Polaris Bank</option>
+          <option>Stanbic IBTC</option><option>Sterling Bank</option><option>UBA</option><option>Union Bank</option><option>Wema Bank</option><option>Zenith Bank</option><option>Other</option>
+        </select>
+      </label>
+      <label for="acct">Account number<input id="acct" inputmode="numeric" maxlength="10" placeholder="10 digits" required></label>
+      <label for="acctName">Account name<input id="acctName" placeholder="As it appears on your bank account" required></label>
+      <label for="amt">Amount (₦)<input id="amt" inputmode="numeric" placeholder="e.g. 1000" required></label>
+      <button class="btn gold" type="submit" id="wBtn"><span data-icon="wallet"></span>Request withdrawal</button>
+      <p class="muted" style="margin:0">Withdrawals are paid by bank transfer, usually within 24–48 hours.</p>
+    </form>
+    <div class="card"><div class="label" style="margin-bottom:6px">History</div><div id="hist"><div class="muted">No withdrawals yet.</div></div></div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="on" data-tab="earn"><span data-icon="gift"></span>Earn</button>
+  <button data-tab="invite"><span data-icon="users"></span>Invite</button>
+  <button data-tab="wallet"><span data-icon="wallet"></span>Wallet</button>
+</nav>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ── Icons (line style) ── */
+const P = {
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  tree: '<path d="m12 2-5 7h3l-4 6h4l-3 5h10l-3-5h4l-4-6h3z"/><path d="M12 20v2"/>',
+  telegram: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  visit: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  proof: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  open: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  snowflake: '<path d="M2 12h20"/><path d="M12 2v20"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>',
+  sparkles: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+}
+const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || P.gift}</svg>`
+const paintIcons = (root = document) => root.querySelectorAll('[data-icon]').forEach(el => { if (!el.firstChild) el.innerHTML = icon(el.dataset.icon) })
+paintIcons()
+
+const TG = window.Telegram?.WebApp
+TG?.ready(); TG?.expand(); TG?.setHeaderColor?.('#061410'); TG?.setBackgroundColor?.('#061410')
+const qs = new URLSearchParams(location.search)
+const DEV = qs.get('dev') ? `dev=${encodeURIComponent(qs.get('dev'))}${qs.get('ref') ? '&ref=' + encodeURIComponent(qs.get('ref')) : ''}` : ''
+const $ = id => document.getElementById(id)
+const naira = n => '₦' + Number(n || 0).toLocaleString('en-NG')
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches
+let ME = null, TASKS = [], shownBal = 0
+
+/* ── Opening scene: tree builds, star spins in, "Merry Christmas" bounces ── */
+;(function intro() {
+  let seen = false
+  try { seen = sessionStorage.getItem('md_intro') === '1'; sessionStorage.setItem('md_intro', '1') } catch {}
+  const el = $('intro')
+  if (seen || REDUCED) { el.remove(); return }
+  $('hello').innerHTML = [...'Merry Christmas'].map((c, i) => `<span style="animation-delay:${1.1 + i * .05}s">${c === ' ' ? '&nbsp;' : c}</span>`).join('')
+  setTimeout(() => burst(innerWidth / 2, innerHeight * .35, 160), 1700)
+  setTimeout(() => el.classList.add('out'), 2900)
+  setTimeout(() => el.remove(), 3600)
+  el.onclick = () => el.classList.add('out')
+})()
+
+/* ── String lights ── */
+function drawLights() {
+  const W = innerWidth, n = Math.max(8, Math.round(W / 38)), cols = ['#e3263f', '#ffc94a', '#3ddc97', '#9ad8ff', '#ff5d71']
+  let s = `<path d="M0 6 ${Array.from({ length: n }, (_, i) => `Q ${(i + .5) * W / n} 22 ${(i + 1) * W / n} 6`).join(' ')}" stroke="#20402f" stroke-width="2" fill="none"/>`
+  for (let i = 0; i < n; i++) {
+    const x = (i + .5) * W / n, c = cols[i % cols.length]
+    s += `<g class="bulb" style="color:${c};animation-delay:${(i % 4) * .4}s, ${(i % 3) * .3}s"><rect x="${x - 3}" y="13" width="6" height="5" rx="1" fill="#2c4a3b"/><ellipse cx="${x}" cy="24" rx="5" ry="7" fill="currentColor"/></g>`
+  }
+  $('lights').setAttribute('viewBox', `0 0 ${W} 34`); $('lights').innerHTML = s
+}
+drawLights(); addEventListener('resize', drawLights)
+
+/* ── Confetti + coin burst ── */
+const fx = $('fx'), fxc = fx.getContext('2d'); let parts = [], fxOn = false
+function sizeFx() { fx.width = innerWidth * devicePixelRatio; fx.height = innerHeight * devicePixelRatio; fxc.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0) }
+sizeFx(); addEventListener('resize', sizeFx)
+function burst(x, y, n = 120) {
+  if (REDUCED) return
+  const cols = ['#e3263f', '#ffc94a', '#3ddc97', '#f6f8f3', '#ff5d71', '#9ad8ff']
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, g: .32, r: Math.random() * 6.28, vr: (Math.random() - .5) * .4,
+      w: 5 + Math.random() * 7, h: 3 + Math.random() * 5, c: cols[i % cols.length], coin: i % 7 === 0, life: 90 + Math.random() * 60 })
+  }
+  if (!fxOn) { fxOn = true; requestAnimationFrame(stepFx) }
+}
+function stepFx() {
+  fxc.clearRect(0, 0, innerWidth, innerHeight)
+  parts = parts.filter(p => p.life-- > 0 && p.y < innerHeight + 40)
+  for (const p of parts) {
+    p.vy += p.g; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr
+    fxc.save(); fxc.translate(p.x, p.y); fxc.rotate(p.r); fxc.globalAlpha = Math.min(1, p.life / 30)
+    if (p.coin) { fxc.fillStyle = '#ffc94a'; fxc.beginPath(); fxc.ellipse(0, 0, 7, 7 * Math.abs(Math.cos(p.r * 2)) + 1, 0, 0, 6.28); fxc.fill(); fxc.fillStyle = '#b58312'; fxc.font = '800 9px Baloo 2'; fxc.textAlign = 'center'; fxc.fillText('₦', 0, 3) }
+    else { fxc.fillStyle = p.c; fxc.fillRect(-p.w / 2, -p.h / 2, p.w, p.h) }
+    fxc.restore()
+  }
+  if (parts.length) requestAnimationFrame(stepFx); else { fxOn = false; fxc.clearRect(0, 0, innerWidth, innerHeight) }
+}
+
+/* ── Snowfall ── */
+;(function snow() {
+  if (REDUCED) return
+  const c = $('snow'), x = c.getContext('2d'); let W, H, flakes
+  const size = () => { W = c.width = innerWidth; H = c.height = innerHeight; flakes = Array.from({ length: Math.min(110, W / 5) }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 2.4 + .6, s: Math.random() * .7 + .3, d: Math.random() * 6.28 })) }
+  size(); addEventListener('resize', size)
+  const tick = () => { x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(246,248,243,.75)'
+    for (const f of flakes) { f.y += f.s; f.d += .012; f.x += Math.sin(f.d) * .35; if (f.y > H) { f.y = -4; f.x = Math.random() * W } x.beginPath(); x.arc(f.x, f.y, f.r, 0, 6.28); x.fill() }
+    requestAnimationFrame(tick) }
+  tick()
+})()
+
+/* ── API ── */
+async function api(path, opts = {}) {
+  const url = '/api' + path + (DEV ? (path.includes('?') ? '&' : '?') + DEV : '')
+  const r = await fetch(url, { method: opts.method || 'GET', headers: { 'content-type': 'application/json', 'x-init-data': TG?.initData || '' }, body: opts.body ? JSON.stringify(opts.body) : undefined })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || 'Something went wrong')
+  return j
+}
+function toast(msg, kind = 'ok') {
+  const t = $('toast'); t.innerHTML = `${icon(kind === 'ok' ? 'sparkles' : 'x')}<span>${esc(msg)}</span>`; t.style.color = kind === 'ok' ? '#0b1d15' : '#9c1428'
+  t.hidden = true; void t.offsetWidth; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200)
+  TG?.HapticFeedback?.notificationOccurred?.(kind === 'ok' ? 'success' : 'error')
+}
+function openUrl(url) {
+  if (!url) return
+  if (/^https?:\/\/t\.me\//.test(url) && TG?.openTelegramLink) TG.openTelegramLink(url)
+  else if (TG?.openLink) TG.openLink(url)
+  else window.open(url, '_blank')
+}
+function countTo(target) {
+  const from = shownBal, t0 = performance.now(), dur = REDUCED ? 0 : 900
+  const step = now => { const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3)
+    $('bal').textContent = Math.round(from + (target - from) * e).toLocaleString('en-NG'); if (k < 1) requestAnimationFrame(step) }
+  shownBal = target; requestAnimationFrame(step)
+}
+
+async function loadMe() {
+  ME = await api('/me')
+  countTo(ME.user.balance)
+  $('todayLine').textContent = `Earned today: ${naira(ME.user.todayEarned)} of ${naira(ME.config.dailyCap)}`
+  const pct = ME.pool.total ? ME.pool.left / ME.pool.total * 100 : 0
+  $('poolBar').style.width = Math.max(2, pct) + '%'
+  $('poolText').textContent = `${naira(ME.pool.left)} left`
+  $('refBonus').textContent = naira(ME.config.refBonus)
+  $('refLink').textContent = ME.refLink
+  $('refCount').textContent = ME.user.refCount
+  $('refEarned').textContent = naira(ME.user.refEarned)
+  $('minLine').textContent = `Min ${naira(ME.config.minWithdraw)}`
+  const p = ME.pendingWithdrawal
+  $('pendingBox').hidden = !p
+  if (p) $('pendingBox').innerHTML = `<div class="row" style="justify-content:space-between"><div><div class="label">Being processed</div><b style="font-size:24px">${naira(p.amount)}</b><div class="muted">${esc(p.bank)} · ${esc(p.accountNumber)}</div></div><span class="pill wait">${icon('clock')}Pending</span></div>`
+  $('wForm').hidden = !!p
+}
+
+async function loadTasks() {
+  TASKS = await api('/tasks')
+  const open = TASKS.filter(t => t.status !== 'approved').length
+  $('taskCount').textContent = TASKS.length ? `${open} open` : ''
+  if (!TASKS.length) { $('tasks').innerHTML = `<div class="card empty">${icon('tree')}New tasks drop soon. Check back later.</div>`; return }
+  TASKS.sort((a, b) => (a.status === 'approved') - (b.status === 'approved'))
+  $('tasks').innerHTML = TASKS.map((t, i) => `
+    <div class="card task" data-id="${t.id}" style="animation-delay:${i * .06}s">
+      <div class="ico ${t.type}">${icon(t.type)}</div>
+      <div style="min-width:0"><h3>${esc(t.title)}</h3><div class="brand">${esc(t.brand || '')}</div></div>
+      <div class="reward">+${naira(t.reward)}</div>
+      <div class="act">${actions(t)}</div>
+    </div>`).join('')
+  document.querySelectorAll('[data-do]').forEach(b => b.onclick = e => run(b.dataset.do, b.closest('.task').dataset.id, e))
+}
+function actions(t) {
+  if (t.status === 'approved') return `<span class="pill ok">${icon('check')}Done</span>`
+  if (t.status === 'pending') return `<span class="pill wait">${icon('clock')}In review</span>`
+  const note = t.status === 'rejected' ? `<div class="note">Not approved: ${esc(t.note)} You can try again.</div>` : ''
+  if (t.type === 'telegram') return `${note}<button class="btn ghost" data-do="open">${icon('open')}Join</button><button class="btn" data-do="claim">${icon('check')}Verify</button>`
+  if (t.type === 'visit') return `${note}<button class="btn ghost" data-do="open">${icon('open')}Open</button><button class="btn" data-do="claim">${icon('gift')}Claim</button>`
+  return `${note}<div style="display:grid;gap:8px;width:100%">
+    <button class="btn ghost" data-do="open">${icon('open')}Open task</button>
+    <input id="proof-${t.id}" placeholder="${esc(t.proofHint || 'Your proof')}">
+    <button class="btn" data-do="proof">${icon('check')}Submit</button></div>`
+}
+async function run(action, id, e) {
+  const t = TASKS.find(x => x.id === id)
+  try {
+    if (action === 'open') { await api(`/tasks/${id}/start`, { method: 'POST' }); openUrl(t.url); return }
+    const body = action === 'proof' ? { proof: $('proof-' + id).value } : undefined
+    const r = await api(`/tasks/${id}/claim`, { method: 'POST', body })
+    toast(r.message)
+    if (r.status === 'approved') burst(e?.clientX || innerWidth / 2, e?.clientY || innerHeight / 2)
+    await Promise.all([loadMe(), loadTasks()])
+  } catch (err) { toast(err.message, 'err') }
+}
+
+async function loadHist() {
+  const list = await api('/withdrawals')
+  const tag = s => s === 'paid' ? `<span class="pill ok">${icon('check')}Paid</span>` : s === 'pending' ? `<span class="pill wait">${icon('clock')}Pending</span>` : `<span class="pill no">${icon('x')}Declined</span>`
+  $('hist').innerHTML = list.length ? list.map(w => `<div class="hist"><div><b>${naira(w.amount)}</b><div class="muted">${esc(w.bank)} · ${new Date(w.createdAt).toLocaleDateString()}</div>${w.note ? `<div class="note">${esc(w.note)}</div>` : ''}</div>${tag(w.status)}</div>`).join('') : '<div class="muted">No withdrawals yet.</div>'
+}
+$('wForm').onsubmit = async e => {
+  e.preventDefault(); $('wBtn').disabled = true
+  try {
+    await api('/withdraw', { method: 'POST', body: { bank: $('bank').value, accountNumber: $('acct').value, accountName: $('acctName').value, amount: $('amt').value } })
+    toast('Withdrawal requested. We\'ll message you here when it\'s sent.'); $('amt').value = ''
+    burst(innerWidth / 2, innerHeight / 2, 180)
+    await Promise.all([loadMe(), loadHist()])
+  } catch (err) { toast(err.message, 'err') } finally { $('wBtn').disabled = false }
+}
+
+$('copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(ME.refLink); toast('Link copied') } catch { const r = document.createRange(); r.selectNodeContents($('refLink')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Select and copy the link') } }
+$('shareBtn').onclick = () => {
+  const text = 'I\'m earning naira on MerryDrop this Christmas. Do simple tasks and withdraw to your bank. Join with my link:'
+  const url = `https://t.me/share/url?url=${encodeURIComponent(ME.refLink)}&text=${encodeURIComponent(text)}`
+  TG?.openTelegramLink ? TG.openTelegramLink(url) : window.open(url, '_blank')
+}
+
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b))
+  for (const k of ['earn', 'invite', 'wallet']) $('tab-' + k).hidden = k !== b.dataset.tab
+  if (b.dataset.tab === 'wallet') loadHist().catch(() => {})
+  scrollTo({ top: 0, behavior: 'smooth' })
+})
+
+;(function countdown() {
+  const y = new Date().getFullYear(), d = Math.ceil((new Date(y, 11, 25) - new Date()) / 864e5)
+  $('countText').textContent = d > 0 ? `${d} day${d > 1 ? 's' : ''} to Christmas` : d === 0 ? 'Merry Christmas!' : 'Holiday drops'
+})()
+
+Promise.all([loadMe(), loadTasks()]).catch(e => { $('tasks').innerHTML = `<div class="card empty">${icon('lock')}${esc(e.message)}</div>` })
+</script>
+</body>
+</html>

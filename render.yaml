@@ -1,0 +1,35 @@
+# One-click deploy on Render: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: merrydrop
+    runtime: node
+    plan: starter            # keep it always on: the bot listens for /start messages all day
+    region: frankfurt
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: BOT_TOKEN
+        sync: false          # from @BotFather
+      - key: BOT_USERNAME
+        sync: false          # your bot's username without @, e.g. MerryDropBot
+      - key: APP_URL
+        sync: false          # this service's https URL, e.g. https://merrydrop.onrender.com
+      - key: ADMIN_TOKEN
+        generateValue: true  # your admin password for /admin
+      - key: MONGODB_URI
+        sync: false          # MongoDB Atlas connection string
+      - key: MONGODB_DB
+        value: merrydrop
+      - key: BUDGET
+        value: "1000000"     # total naira MerryDrop can ever credit
+      - key: MIN_WITHDRAW
+        value: "1000"
+      - key: REF_BONUS
+        value: "50"
+      - key: DAILY_CAP
+        value: "2000"
+      - key: VISIT_SECONDS
+        value: "15"

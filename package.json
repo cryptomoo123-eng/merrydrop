@@ -1,0 +1,16 @@
+{
+  "name": "merrydrop",
+  "version": "1.0.0",
+  "description": "MerryDrop: Christmas rewards Telegram mini app. Do tasks, earn naira, withdraw to your bank.",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mongodb": "^6.8.0"
+  }
+}

@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MerryDrop Admin</title>
+<style>
+:root { --bg: #0b1410; --card: #12211a; --line: #24392f; --text: #eef3ef; --mist: #93a89c; --berry: #e0314b; --gold: #f5c451; --ok: #3ddc97; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, sans-serif; padding: 20px max(16px, env(safe-area-inset-left)); }
+main { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
+h1 { margin: 0; font-size: 22px; } h2 { margin: 0 0 10px; font-size: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tabs button, .btn { border: 1px solid var(--line); background: #17291f; color: var(--text); padding: 8px 12px; border-radius: 10px; font: 600 13px inherit; cursor: pointer; }
+.tabs button.on { background: var(--berry); border-color: var(--berry); }
+.btn.ok { background: #1d4b37; border-color: #2f6b51; } .btn.no { background: #4b1d26; border-color: #6b2f3a; } .btn.gold { background: var(--gold); color: #241900; border-color: var(--gold); }
+.btn:disabled { opacity: .5; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.muted { color: var(--mist); font-size: 12px; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--mist); font-size: 12px; font-weight: 600; }
+input, select { background: #0e1a14; border: 1px solid var(--line); color: var(--text); padding: 9px 10px; border-radius: 9px; font: inherit; width: 100%; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+label { display: grid; gap: 4px; font-size: 12px; color: var(--mist); }
+.flag { color: var(--gold); font-size: 12px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.toast { position: fixed; right: 16px; bottom: 16px; background: var(--text); color: #0b1410; padding: 10px 14px; border-radius: 10px; font-weight: 600; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row" style="justify-content:space-between"><h1>MerryDrop Admin</h1><span class="muted" id="who"></span></div>
+
+  <form class="card row" id="login">
+    <input id="pw" type="password" placeholder="Admin password (ADMIN_TOKEN)" style="max-width:360px" autocomplete="current-password">
+    <button class="btn gold">Sign in</button>
+  </form>
+
+  <div id="app" hidden>
+    <div class="tabs">
+      <button data-t="overview" class="on">Overview</button><button data-t="tasks">Tasks</button>
+      <button data-t="proofs">Proofs</button><button data-t="withdrawals">Withdrawals</button><button data-t="users">Users</button>
+    </div>
+
+    <section id="t-overview" style="margin-top:14px"><div class="stats" id="stats"></div></section>
+
+    <section id="t-tasks" hidden style="margin-top:14px;display:grid;gap:14px">
+      <form class="card" id="newTask">
+        <h2>New task</h2>
+        <div class="grid">
+          <label>Title<input name="title" placeholder="Join the Foresharp Telegram" required></label>
+          <label>Brand<input name="brand" placeholder="Foresharp"></label>
+          <label>Type<select name="type"><option value="telegram">Telegram join (auto-checked)</option><option value="visit">Open a link (timed)</option><option value="proof">Proof (you review)</option></select></label>
+          <label>Reward (₦)<input name="reward" type="number" min="1" placeholder="50" required></label>
+          <label>Link<input name="url" placeholder="https://t.me/foresharp"></label>
+          <label>Telegram chat (for join tasks)<input name="chat" placeholder="@foresharp"></label>
+          <label>Proof hint (for proof tasks)<input name="proofHint" placeholder="Your Foresharp username"></label>
+          <label>Max completions (0 = no limit)<input name="maxCompletions" type="number" min="0" value="0"></label>
+          <label>Order (lower shows first)<input name="sort" type="number" value="100"></label>
+        </div>
+        <p class="muted">For Telegram join tasks, add the bot as an admin of that group or channel so it can check membership.</p>
+        <button class="btn gold">Add task</button>
+      </form>
+      <div class="card tbl"><table><thead><tr><th>Task</th><th>Type</th><th>Reward</th><th>Done</th><th>Max</th><th>Status</th><th></th></tr></thead><tbody id="taskRows"></tbody></table></div>
+    </section>
+
+    <section id="t-proofs" hidden style="margin-top:14px">
+      <div class="card tbl"><table><thead><tr><th>User</th><th>Task</th><th>Proof</th><th>Reward</th><th></th></tr></thead><tbody id="proofRows"></tbody></table></div>
+    </section>
+
+    <section id="t-withdrawals" hidden style="margin-top:14px;display:grid;gap:10px">
+      <div class="row"><select id="wStatus" style="max-width:200px"><option value="pending">Pending</option><option value="paid">Paid</option><option value="rejected">Declined</option></select><span class="muted" id="wSum"></span></div>
+      <div class="card tbl"><table><thead><tr><th>User</th><th>Amount</th><th>Bank details</th><th>Requested</th><th></th></tr></thead><tbody id="wRows"></tbody></table></div>
+    </section>
+
+    <section id="t-users" hidden style="margin-top:14px;display:grid;gap:10px">
+      <form class="row" id="uSearch"><input id="uq" placeholder="Telegram ID or @username (empty = top earners)" style="max-width:360px"><button class="btn">Search</button></form>
+      <div class="card tbl"><table><thead><tr><th>User</th><th>Balance</th><th>Earned</th><th>Invites</th><th>Joined</th><th></th></tr></thead><tbody id="uRows"></tbody></table></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script>
+const $ = id => document.getElementById(id)
+const naira = n => '₦' + Number(n || 0).toLocaleString('en-NG')
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+let TOKEN = ''
+try { TOKEN = sessionStorage.getItem('md_admin') || '' } catch {}
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000) }
+async function api(path, opts = {}) {
+  const r = await fetch('/api/admin' + path, { method: opts.method || 'GET', headers: { 'content-type': 'application/json', 'x-admin-token': TOKEN }, body: opts.body ? JSON.stringify(opts.body) : undefined })
+  const j = await r.json().catch(() => ({}))
+  if (r.status === 401) { showLogin(); throw new Error(j.error || 'Sign in again') }
+  if (!r.ok) throw new Error(j.error || 'Failed')
+  return j
+}
+function showLogin() { $('login').hidden = false; $('app').hidden = true }
+$('login').onsubmit = async e => { e.preventDefault(); TOKEN = $('pw').value; try { sessionStorage.setItem('md_admin', TOKEN) } catch {}; boot() }
+
+async function boot() {
+  try { await stats(); $('login').hidden = true; $('app').hidden = false } catch (e) { toast(e.message) }
+}
+async function stats() {
+  const s = await api('/stats')
+  const items = [['Users', s.users], ['Joined today', s.today], ['Credited so far', naira(s.spent)], ['Budget left', naira(s.budget - s.spent)],
+    ['Unwithdrawn balances', naira(s.balances)], ['Proofs to review', s.pendingProofs], ['Withdrawals to pay', `${s.pendingWithdrawals} · ${naira(s.pendingAmount)}`], ['Paid out', naira(s.paidOut)]]
+  $('stats').innerHTML = items.map(([k, v]) => `<div class="card stat"><span class="muted">${k}</span><b>${v}</b></div>`).join('')
+}
+async function tasks() {
+  const list = await api('/tasks')
+  $('taskRows').innerHTML = list.map(t => `<tr><td><b>${esc(t.title)}</b><div class="muted">${esc(t.brand)} ${t.chat ? '· ' + esc(t.chat) : ''}</div></td><td>${t.type}</td><td>${naira(t.reward)}</td><td>${t.done}</td><td>${t.maxCompletions || '∞'}</td>
+    <td>${t.active ? 'Live' : 'Paused'}</td><td><button class="btn" data-toggle="${t.id}" data-active="${t.active}">${t.active ? 'Pause' : 'Resume'}</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No tasks yet. Add your first one above.</td></tr>'
+  document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = async () => { await api('/tasks/' + b.dataset.toggle, { method: 'PATCH', body: { active: b.dataset.active !== 'true' } }); tasks() })
+}
+$('newTask').onsubmit = async e => {
+  e.preventDefault(); const body = Object.fromEntries(new FormData(e.target))
+  try { await api('/tasks', { method: 'POST', body }); e.target.reset(); toast('Task added'); tasks() } catch (err) { toast(err.message) }
+}
+async function proofs() {
+  const list = await api('/proofs?status=pending')
+  $('proofRows').innerHTML = list.map(c => `<tr><td>${esc(c.user?.name)}<div class="muted">@${esc(c.user?.username)} · ${c.userId}</div></td><td>${esc(c.task)}</td>
+    <td>${esc(c.proof)}${c.dupOf ? `<div class="flag">Same proof as user ${c.dupOf}</div>` : ''}</td><td>${naira(c.reward)}</td>
+    <td class="row"><button class="btn ok" data-p="approve" data-id="${c.id}">Approve</button><button class="btn no" data-p="reject" data-id="${c.id}">Reject</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nothing to review.</td></tr>'
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
+    const body = b.dataset.p === 'reject' ? { note: prompt('Reason shown to the user:', 'Proof could not be verified.') || 'Proof could not be verified.' } : {}
+    b.disabled = true; try { await api(`/proofs/${b.dataset.id}/${b.dataset.p}`, { method: 'POST', body }); toast('Done'); proofs(); stats() } catch (e) { toast(e.message); b.disabled = false }
+  })
+}
+async function withdrawals() {
+  const st = $('wStatus').value, list = await api('/withdrawals?status=' + st)
+  $('wSum').textContent = `${list.length} · ${naira(list.reduce((s, w) => s + w.amount, 0))}`
+  $('wRows').innerHTML = list.map(w => `<tr><td>${esc(w.name)}<div class="muted">@${esc(w.username)} · ${w.tgId}</div>${(w.flags || []).map(f => `<div class="flag">${esc(f)}</div>`).join('')}</td>
+    <td><b>${naira(w.amount)}</b></td><td>${esc(w.bank)}<br><b>${esc(w.accountNumber)}</b><br>${esc(w.accountName)}</td><td class="muted">${new Date(w.createdAt).toLocaleString()}</td>
+    <td>${st === 'pending' ? `<div class="row"><button class="btn ok" data-w="paid" data-id="${w.id}">Mark paid</button><button class="btn no" data-w="reject" data-id="${w.id}">Decline</button></div>` : esc(w.ref || w.note || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">None.</td></tr>'
+  document.querySelectorAll('[data-w]').forEach(b => b.onclick = async () => {
+    const body = b.dataset.w === 'paid' ? { ref: prompt('Transfer reference (optional):', '') || '' } : { note: prompt('Reason shown to the user (money returns to their balance):', 'Account details did not match.') || 'Withdrawal could not be processed.' }
+    b.disabled = true; try { await api(`/withdrawals/${b.dataset.id}/${b.dataset.w}`, { method: 'POST', body }); toast('Done'); withdrawals(); stats() } catch (e) { toast(e.message); b.disabled = false }
+  })
+}
+$('wStatus').onchange = withdrawals
+async function users(q = '') {
+  const list = await api('/users?q=' + encodeURIComponent(q))
+  $('uRows').innerHTML = list.map(u => `<tr><td>${esc(u.name)}<div class="muted">@${esc(u.username)} · ${u.tgId}</div></td><td>${naira(u.balance)}</td><td>${naira(u.earned)}</td><td>${u.refCount}</td><td class="muted">${new Date(u.createdAt).toLocaleDateString()}</td>
+    <td><button class="btn ${u.banned ? '' : 'no'}" data-u="${u.banned ? 'unban' : 'ban'}" data-id="${u.tgId}">${u.banned ? 'Unban' : 'Ban'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No users found.</td></tr>'
+  document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => { await api(`/users/${b.dataset.id}/${b.dataset.u}`, { method: 'POST' }); users($('uq').value) })
+}
+$('uSearch').onsubmit = e => { e.preventDefault(); users($('uq').value) }
+const LOAD = { overview: stats, tasks, proofs, withdrawals, users: () => users() }
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b))
+  for (const k of Object.keys(LOAD)) $('t-' + k).hidden = k !== b.dataset.t
+  LOAD[b.dataset.t]().catch(e => toast(e.message))
+})
+if (TOKEN) boot()
+</script>
+</body>
+</html>
