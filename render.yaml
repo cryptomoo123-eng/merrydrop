@@ -17,8 +17,10 @@ services:
         sync: false          # your bot's username without @, e.g. MerryDropBot
       - key: APP_URL
         sync: false          # this service's https URL, e.g. https://merrydrop.onrender.com
-      - key: ADMIN_TOKEN
-        generateValue: true  # your admin password for /admin
+      - key: ADMIN_USERNAME
+        value: admin         # sign-in name for /admin
+      - key: ADMIN_PASSWORD
+        generateValue: true  # sign-in password for /admin (see it under Environment)
       - key: MONGODB_URI
         sync: false          # MongoDB Atlas connection string
       - key: MONGODB_DB

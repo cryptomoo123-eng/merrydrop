@@ -6,19 +6,20 @@
 <meta name="robots" content="noindex">
 <title>MerryDrop Admin</title>
 <style>
-:root { --bg: #0b1410; --card: #12211a; --line: #24392f; --text: #eef3ef; --mist: #93a89c; --berry: #e0314b; --gold: #f5c451; --ok: #3ddc97; }
+:root { --bg: #0b1410; --card: #12211a; --line: #24392f; --text: #eef3ef; --mist: #93a89c; --berry: #e0314b; --gold: #f5c451; --ok: #3ddc97; --bar: #f5c451; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, sans-serif; padding: 20px max(16px, env(safe-area-inset-left)); }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 Inter, system-ui, sans-serif; padding: 20px 16px 40px; }
 main { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
-h1 { margin: 0; font-size: 22px; } h2 { margin: 0 0 10px; font-size: 16px; }
+h1 { margin: 0; font-size: 22px; } h2 { margin: 0 0 10px; font-size: 16px; } h3 { margin: 4px 0 8px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; min-width: 0; }
 .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
 .tabs button, .btn { border: 1px solid var(--line); background: #17291f; color: var(--text); padding: 8px 12px; border-radius: 10px; font: 600 13px inherit; cursor: pointer; }
 .tabs button.on { background: var(--berry); border-color: var(--berry); }
 .btn.ok { background: #1d4b37; border-color: #2f6b51; } .btn.no { background: #4b1d26; border-color: #6b2f3a; } .btn.gold { background: var(--gold); color: #241900; border-color: var(--gold); }
 .btn:disabled { opacity: .5; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-.stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.stat .sub { color: var(--mist); font-size: 12px; }
 .muted { color: var(--mist); font-size: 12px; }
 .tbl { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -26,35 +27,55 @@ th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line
 th { color: var(--mist); font-size: 12px; font-weight: 600; }
 input, select { background: #0e1a14; border: 1px solid var(--line); color: var(--text); padding: 9px 10px; border-radius: 9px; font: inherit; width: 100%; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.g2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 label { display: grid; gap: 4px; font-size: 12px; color: var(--mist); }
 .flag { color: var(--gold); font-size: 12px; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .toast { position: fixed; right: 16px; bottom: 16px; background: var(--text); color: #0b1410; padding: 10px 14px; border-radius: 10px; font-weight: 600; }
+.meter { height: 10px; border-radius: 99px; background: #0e1a14; overflow: hidden; margin-top: 10px; }
+.meter i { display: block; height: 100%; background: linear-gradient(90deg, var(--berry), var(--gold)); }
+.chart { display: flex; align-items: flex-end; gap: 2px; height: 120px; border-bottom: 1px solid var(--line); }
+.chart div { flex: 1; height: 100%; display: flex; align-items: flex-end; position: relative; }
+.chart i { display: block; width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; min-height: 1px; }
+.chart div:hover i { background: #fff3c4; }
+.chart div:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, -6px); background: var(--text); color: #0b1410; font-size: 11px; font-weight: 700; padding: 4px 7px; border-radius: 6px; white-space: nowrap; z-index: 2; pointer-events: none; }
+.axis { display: flex; justify-content: space-between; color: var(--mist); font-size: 11px; margin-top: 4px; }
+.login { max-width: 380px; margin: 8vh auto 0; display: grid; gap: 12px; }
+.pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #17291f; }
+.pill.ok { background: #1d4b37; color: var(--ok); } .pill.wait { background: #3b3216; color: var(--gold); }
 [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <div class="row" style="justify-content:space-between"><h1>MerryDrop Admin</h1><span class="muted" id="who"></span></div>
+  <div class="row" style="justify-content:space-between"><h1>MerryDrop Admin</h1><span class="row"><span class="muted" id="who"></span><button class="btn" id="logout" hidden>Sign out</button></span></div>
 
-  <form class="card row" id="login">
-    <input id="pw" type="password" placeholder="Admin password (ADMIN_TOKEN)" style="max-width:360px" autocomplete="current-password">
+  <form class="card login" id="login">
+    <h2>Sign in</h2>
+    <label>Username<input name="username" autocomplete="username" autocapitalize="none" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <div class="flag" id="loginErr" hidden></div>
     <button class="btn gold">Sign in</button>
+    <div class="muted">Username and password are set on Render as ADMIN_USERNAME and ADMIN_PASSWORD.</div>
   </form>
 
   <div id="app" hidden>
     <div class="tabs">
-      <button data-t="overview" class="on">Overview</button><button data-t="tasks">Tasks</button>
-      <button data-t="proofs">Proofs</button><button data-t="referrals">Referrals</button><button data-t="withdrawals">Withdrawals</button><button data-t="users">Users</button>
+      <button data-t="overview" class="on">Dashboard</button><button data-t="tasks">Tasks</button><button data-t="proofs">Proofs</button>
+      <button data-t="referrals">Referrals</button><button data-t="withdrawals">Withdrawals</button><button data-t="users">Users</button>
     </div>
 
-    <section id="t-overview" style="margin-top:14px"><div class="stats" id="stats"></div></section>
+    <section id="t-overview" style="margin-top:14px;display:grid;gap:16px">
+      <div class="row" style="justify-content:space-between"><span class="muted" id="updated"></span>
+        <span class="row"><select id="days" style="width:auto"><option value="7">Last 7 days</option><option value="14" selected>Last 14 days</option><option value="30">Last 30 days</option></select><button class="btn" id="refresh">Refresh</button></span></div>
+      <div id="dash"></div>
+    </section>
 
     <section id="t-tasks" hidden style="margin-top:14px;display:grid;gap:14px">
       <form class="card" id="newTask">
         <h2>New task</h2>
         <div class="grid">
-          <label>Title<input name="title" placeholder="Join the Foresharp Telegram" required></label>
+          <label>Title<input name="title" placeholder="Join the Foresharp channel" required></label>
           <label>Brand<input name="brand" placeholder="Foresharp"></label>
           <label>Type<select name="type"><option value="telegram">Telegram join (auto-checked)</option><option value="visit">Open a link (timed)</option><option value="proof">Proof (you review)</option></select></label>
           <label>Reward (₦)<input name="reward" type="number" min="1" placeholder="50" required></label>
@@ -64,7 +85,7 @@ label { display: grid; gap: 4px; font-size: 12px; color: var(--mist); }
           <label>Max completions (0 = no limit)<input name="maxCompletions" type="number" min="0" value="0"></label>
           <label>Order (lower shows first)<input name="sort" type="number" value="100"></label>
         </div>
-        <p class="muted">For Telegram join tasks, add the bot as an admin of that group or channel so it can check membership.</p>
+        <p class="muted">For Telegram join tasks, make the bot an admin of that group or channel first, so it can check who joined.</p>
         <button class="btn gold">Add task</button>
       </form>
       <div class="card tbl"><table><thead><tr><th>Task</th><th>Type</th><th>Reward</th><th>Done</th><th>Max</th><th>Status</th><th></th></tr></thead><tbody id="taskRows"></tbody></table></div>
@@ -75,9 +96,9 @@ label { display: grid; gap: 4px; font-size: 12px; color: var(--mist); }
     </section>
 
     <section id="t-referrals" hidden style="margin-top:14px;display:grid;gap:10px">
-      <div class="row"><select id="rStatus" style="max-width:220px"><option value="review">Held for review</option><option value="paid">Paid</option><option value="rejected">Rejected</option><option value="waiting">Not qualified yet</option></select>
-        <span class="muted">Referrals pay automatically when the friend joins the channel and finishes the required tasks. Suspicious ones wait here.</span></div>
-      <div class="card tbl"><table><thead><tr><th>Invited friend</th><th>Invited by</th><th>Why held</th><th>Tasks</th><th></th></tr></thead><tbody id="rRows"></tbody></table></div>
+      <div class="row"><select id="rStatus" style="max-width:240px"><option value="waiting">Waiting (friend hasn't finished the tasks yet)</option><option value="paid">Paid</option></select>
+        <span class="muted" id="rRule"></span></div>
+      <div class="card tbl"><table><thead><tr><th>Invited friend</th><th>Invited by</th><th>Tasks done</th><th>Status</th></tr></thead><tbody id="rRows"></tbody></table></div>
     </section>
 
     <section id="t-withdrawals" hidden style="margin-top:14px;display:grid;gap:10px">
@@ -95,29 +116,59 @@ label { display: grid; gap: 4px; font-size: 12px; color: var(--mist); }
 <script>
 const $ = id => document.getElementById(id)
 const naira = n => '₦' + Number(n || 0).toLocaleString('en-NG')
+const num = n => Number(n || 0).toLocaleString('en-NG')
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0
 let TOKEN = ''
-try { TOKEN = sessionStorage.getItem('md_admin') || '' } catch {}
+try { TOKEN = sessionStorage.getItem('md_admin_session') || '' } catch {}
 function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3000) }
 async function api(path, opts = {}) {
   const r = await fetch('/api/admin' + path, { method: opts.method || 'GET', headers: { 'content-type': 'application/json', 'x-admin-token': TOKEN }, body: opts.body ? JSON.stringify(opts.body) : undefined })
   const j = await r.json().catch(() => ({}))
-  if (r.status === 401) { showLogin(); throw new Error(j.error || 'Sign in again') }
+  if (r.status === 401 && path !== '/login') { showLogin(); throw new Error(j.error || 'Please sign in') }
   if (!r.ok) throw new Error(j.error || 'Failed')
   return j
 }
-function showLogin() { $('login').hidden = false; $('app').hidden = true }
-$('login').onsubmit = async e => { e.preventDefault(); TOKEN = $('pw').value; try { sessionStorage.setItem('md_admin', TOKEN) } catch {}; boot() }
+function showLogin() { TOKEN = ''; try { sessionStorage.removeItem('md_admin_session') } catch {}; $('login').hidden = false; $('app').hidden = true; $('logout').hidden = true; $('who').textContent = '' }
+$('login').onsubmit = async e => {
+  e.preventDefault(); const f = e.target; $('loginErr').hidden = true
+  try { const r = await api('/login', { method: 'POST', body: { username: f.username.value, password: f.password.value } }); TOKEN = r.token; try { sessionStorage.setItem('md_admin_session', TOKEN) } catch {}; f.reset(); $('who').textContent = 'Signed in as ' + r.user; boot() }
+  catch (err) { $('loginErr').textContent = err.message; $('loginErr').hidden = false }
+}
+$('logout').onclick = async () => { try { await api('/logout', { method: 'POST' }) } catch {} showLogin() }
+async function boot() { try { await stats(); $('login').hidden = true; $('app').hidden = false; $('logout').hidden = false } catch (e) { toast(e.message) } }
 
-async function boot() {
-  try { await stats(); $('login').hidden = true; $('app').hidden = false } catch (e) { toast(e.message) }
+/* ── Dashboard ───────────────────────────── */
+const tile = (k, v, sub = '') => `<div class="card stat"><span class="muted">${k}</span><b>${v}</b>${sub ? `<span class="sub">${sub}</span>` : ''}</div>`
+function chart(title, rows, key, fmt) {
+  const max = Math.max(1, ...rows.map(r => r[key])); const total = rows.reduce((s, r) => s + r[key], 0)
+  const d = s => new Date(s + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${title}</h2><b>${fmt(total)}</b></div>
+    <div class="chart" style="margin-top:12px" role="img" aria-label="${title} per day">${rows.map(r => `<div data-tip="${d(r.date)}: ${fmt(r[key])}"><i style="height:${(r[key] / max * 100).toFixed(1)}%"></i></div>`).join('')}</div>
+    <div class="axis"><span>${d(rows[0].date)}</span><span>today</span></div></div>`
 }
 async function stats() {
-  const s = await api('/stats')
-  const items = [['Users', s.users], ['Joined today', s.today], ['Credited so far', naira(s.spent)], ['Budget left', naira(s.budget - s.spent)],
-    ['Unwithdrawn balances', naira(s.balances)], ['Proofs to review', s.pendingProofs], ['Referrals to review', s.referralsToReview], ['Referrals paid', s.referralsPaid], ['Withdrawals to pay', `${s.pendingWithdrawals} · ${naira(s.pendingAmount)}`], ['Paid out', naira(s.paidOut)]]
-  $('stats').innerHTML = items.map(([k, v]) => `<div class="card stat"><span class="muted">${k}</span><b>${v}</b></div>`).join('')
+  const s = await api('/stats?days=' + $('days').value)
+  const P = s.pool, W = s.withdrawals, U = s.users, R = s.referrals
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString()
+  $('dash').innerHTML = `
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Christmas pool</h2><span class="muted">${pct(P.spent, P.budget)}% used</span></div>
+      <div class="stats" style="margin-top:10px">${tile('Pool size', naira(P.budget))}${tile('Credited to users', naira(P.spent))}${tile('Left in pool', naira(P.left))}${tile('Sitting in user balances', naira(P.balances), 'earned, not yet withdrawn')}</div>
+      <div class="meter"><i style="width:${pct(P.spent, P.budget)}%"></i></div></div>
+    <div><h3>Withdrawals</h3><div class="stats">${tile('Waiting to be paid', naira(W.pendingAmount), `${num(W.pending)} request${W.pending === 1 ? '' : 's'}`)}${tile('Paid out', naira(W.paidAmount), `${num(W.paid)} payments · avg ${naira(W.avg)}`)}${tile('Declined', naira(W.declinedAmount), `${num(W.declined)} (money returned to balance)`)}${tile('Proofs to review', num(s.proofs))}</div></div>
+    <div><h3>Users</h3><div class="stats">${tile('Total users', num(U.total), `+${num(U.today)} today`)}${tile('Joined the channel', num(U.joinedChannel), `${pct(U.joinedChannel, U.total)}% of users`)}${tile('Completed a task', num(U.active), `${pct(U.active, U.total)}% of users`)}${tile('Banned', num(U.banned))}</div></div>
+    <div><h3>Referrals</h3><div class="stats">${tile('Friends invited', num(R.invited))}${tile('Referrals paid', num(R.paid), `friend finished ${R.minTasks} tasks`)}${tile('Still waiting', num(R.waiting))}${tile('Referral bonuses paid', naira(R.bonusPaid), `${naira(R.bonus)} each`)}</div></div>
+    <div class="g2">${chart('New users', s.daily, 'users', num)}${chart('Naira credited', s.daily, 'credited', naira)}${chart('Withdrawals requested', s.daily, 'requested', naira)}${chart('Withdrawals paid', s.daily, 'paid', naira)}</div>
+    <div class="g2">
+      <div class="card tbl"><h2>Tasks</h2><table><thead><tr><th>Task</th><th>Done</th><th>Paid out</th></tr></thead><tbody>${s.tasks.map(t => `<tr><td>${esc(t.title)}<div class="muted">${t.type} · ${naira(t.reward)}${t.active ? '' : ' · paused'}</div></td><td>${num(t.done)}</td><td>${naira(t.paidOut)}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">No tasks yet.</td></tr>'}</tbody></table></div>
+      <div class="card tbl"><h2>Top inviters</h2><table><thead><tr><th>User</th><th>Invited</th><th>Paid</th><th>Earned</th></tr></thead><tbody>${R.top.map(u => `<tr><td>${esc(u.name)}<div class="muted">@${esc(u.username) || '—'} · ${u.tgId}</div></td><td>${num(u.invited)}</td><td>${num(u.paid)}</td><td>${naira(u.earned)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No referrals yet.</td></tr>'}</tbody></table></div>
+    </div>
+    <div class="card tbl"><h2>Daily figures</h2><table><thead><tr><th>Date</th><th>New users</th><th>Credited</th><th>Withdrawals requested</th><th>Withdrawals paid</th></tr></thead><tbody>${s.daily.slice().reverse().map(d => `<tr><td>${d.date}</td><td>${num(d.users)}</td><td>${naira(d.credited)}</td><td>${naira(d.requested)}</td><td>${naira(d.paid)}</td></tr>`).join('')}</tbody></table></div>`
+  $('rRule').textContent = `Rule: the inviter gets ${naira(R.bonus)} once the friend completes ${R.minTasks} tasks.`
 }
+$('days').onchange = () => stats().catch(e => toast(e.message)); $('refresh').onclick = () => stats().catch(e => toast(e.message))
+
+/* ── Tasks, proofs, withdrawals, users ───── */
 async function tasks() {
   const list = await api('/tasks')
   $('taskRows').innerHTML = list.map(t => `<tr><td><b>${esc(t.title)}</b><div class="muted">${esc(t.brand)} ${t.chat ? '· ' + esc(t.chat) : ''}</div></td><td>${t.type}</td><td>${naira(t.reward)}</td><td>${t.done}</td><td>${t.maxCompletions || '∞'}</td>
@@ -135,9 +186,16 @@ async function proofs() {
     <td class="row"><button class="btn ok" data-p="approve" data-id="${c.id}">Approve</button><button class="btn no" data-p="reject" data-id="${c.id}">Reject</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nothing to review.</td></tr>'
   document.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => {
     const body = b.dataset.p === 'reject' ? { note: prompt('Reason shown to the user:', 'Proof could not be verified.') || 'Proof could not be verified.' } : {}
-    b.disabled = true; try { await api(`/proofs/${b.dataset.id}/${b.dataset.p}`, { method: 'POST', body }); toast('Done'); proofs(); stats() } catch (e) { toast(e.message); b.disabled = false }
+    b.disabled = true; try { await api(`/proofs/${b.dataset.id}/${b.dataset.p}`, { method: 'POST', body }); toast('Done'); proofs() } catch (e) { toast(e.message); b.disabled = false }
   })
 }
+async function referrals() {
+  const st = $('rStatus').value, list = await api('/referrals?status=' + st)
+  $('rRows').innerHTML = list.map(r => `<tr><td>${esc(r.name)}<div class="muted">@${esc(r.username) || '—'} · ${r.tgId} · joined ${new Date(r.createdAt).toLocaleDateString()}</div></td>
+    <td>${r.referrer ? `${esc(r.referrer.name)}<div class="muted">@${esc(r.referrer.username) || '—'} · ${r.referrer.tgId}</div>` : '—'}</td>
+    <td>${Math.min(r.tasksDone, r.need)} / ${r.need}</td><td>${r.paidAt ? `<span class="pill ok">Paid ${new Date(r.paidAt).toLocaleDateString()}</span>` : '<span class="pill wait">Waiting</span>'}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">None.</td></tr>'
+}
+$('rStatus').onchange = () => referrals().catch(e => toast(e.message))
 async function withdrawals() {
   const st = $('wStatus').value, list = await api('/withdrawals?status=' + st)
   $('wSum').textContent = `${list.length} · ${naira(list.reduce((s, w) => s + w.amount, 0))}`
@@ -146,33 +204,24 @@ async function withdrawals() {
     <td>${st === 'pending' ? `<div class="row"><button class="btn ok" data-w="paid" data-id="${w.id}">Mark paid</button><button class="btn no" data-w="reject" data-id="${w.id}">Decline</button></div>` : esc(w.ref || w.note || '')}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">None.</td></tr>'
   document.querySelectorAll('[data-w]').forEach(b => b.onclick = async () => {
     const body = b.dataset.w === 'paid' ? { ref: prompt('Transfer reference (optional):', '') || '' } : { note: prompt('Reason shown to the user (money returns to their balance):', 'Account details did not match.') || 'Withdrawal could not be processed.' }
-    b.disabled = true; try { await api(`/withdrawals/${b.dataset.id}/${b.dataset.w}`, { method: 'POST', body }); toast('Done'); withdrawals(); stats() } catch (e) { toast(e.message); b.disabled = false }
+    b.disabled = true; try { await api(`/withdrawals/${b.dataset.id}/${b.dataset.w}`, { method: 'POST', body }); toast('Done'); withdrawals() } catch (e) { toast(e.message); b.disabled = false }
   })
 }
-$('wStatus').onchange = withdrawals
-async function referrals() {
-  const st = $('rStatus').value, list = await api('/referrals?status=' + st)
-  $('rRows').innerHTML = list.map(r => `<tr><td>${esc(r.name)}<div class="muted">@${esc(r.username) || '—'} · ${r.tgId}${r.premium ? ' · Premium' : ''}</div><div class="muted">joined ${new Date(r.createdAt).toLocaleString()}</div></td>
-    <td>${r.referrer ? `${esc(r.referrer.name)}<div class="muted">@${esc(r.referrer.username) || '—'} · ${r.referrer.tgId}</div><div class="muted">${r.referrer.refCount} invited · ${r.referrer.refPaidCount} paid</div>` : '—'}</td>
-    <td>${r.flags.map(f => `<div class="flag">${esc(f)}</div>`).join('') || '<span class="muted">—</span>'}</td><td>${r.tasksDone}</td>
-    <td>${st === 'review' ? `<div class="row"><button class="btn ok" data-r="approve" data-id="${r.tgId}">Pay</button><button class="btn no" data-r="reject" data-id="${r.tgId}">Reject</button></div>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">None.</td></tr>'
-  document.querySelectorAll('[data-r]').forEach(b => b.onclick = async () => { b.disabled = true; try { await api(`/referrals/${b.dataset.id}/${b.dataset.r}`, { method: 'POST' }); toast('Done'); referrals(); stats() } catch (e) { toast(e.message); b.disabled = false } })
-}
-$('rStatus').onchange = referrals
+$('wStatus').onchange = () => withdrawals().catch(e => toast(e.message))
 async function users(q = '') {
   const list = await api('/users?q=' + encodeURIComponent(q))
   $('uRows').innerHTML = list.map(u => `<tr><td>${esc(u.name)}<div class="muted">@${esc(u.username)} · ${u.tgId}</div></td><td>${naira(u.balance)}</td><td>${naira(u.earned)}</td><td>${u.refCount}</td><td class="muted">${new Date(u.createdAt).toLocaleDateString()}</td>
     <td><button class="btn ${u.banned ? '' : 'no'}" data-u="${u.banned ? 'unban' : 'ban'}" data-id="${u.tgId}">${u.banned ? 'Unban' : 'Ban'}</button></td></tr>`).join('') || '<tr><td colspan="6" class="muted">No users found.</td></tr>'
   document.querySelectorAll('[data-u]').forEach(b => b.onclick = async () => { await api(`/users/${b.dataset.id}/${b.dataset.u}`, { method: 'POST' }); users($('uq').value) })
 }
-$('uSearch').onsubmit = e => { e.preventDefault(); users($('uq').value) }
+$('uSearch').onsubmit = e => { e.preventDefault(); users($('uq').value).catch(err => toast(err.message)) }
 const LOAD = { overview: stats, tasks, proofs, referrals, withdrawals, users: () => users() }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b))
   for (const k of Object.keys(LOAD)) $('t-' + k).hidden = k !== b.dataset.t
   LOAD[b.dataset.t]().catch(e => toast(e.message))
 })
-if (TOKEN) boot()
+if (TOKEN) boot(); else showLogin()
 </script>
 </body>
 </html>
