@@ -10,7 +10,7 @@ const env = (k, d) => process.env[k] ?? d
 const CFG = {
   port: Number(env('PORT', 8790)),
   botToken: env('BOT_TOKEN', ''),
-  botUsername: env('BOT_USERNAME', 'MerryDropBot'),
+  botUsername: env('BOT_USERNAME', 'MerryDropBot').trim().replace(/^@+/, '').replace(/^https?:\/\/t\.me\//i, ''), // tolerate "@name" or a t.me link
   appUrl: env('APP_URL', '').replace(/\/$/, ''),
   adminToken: env('ADMIN_TOKEN', ''),
   minWithdraw: Number(env('MIN_WITHDRAW', 1000)),   // naira
