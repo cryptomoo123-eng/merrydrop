@@ -82,6 +82,9 @@ section { margin-top: 22px; display: grid; gap: 12px; }
 .reward { font-weight: 800; color: var(--gold); font-size: 19px; text-align: right; white-space: nowrap; }
 .task .act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
 .task .act > .note { flex-basis: 100%; }
+.task.req { border: 1.5px solid var(--gold); box-shadow: 0 0 0 4px rgba(255,200,80,.08); }
+.task.locked { opacity: .55; }
+.must { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold); margin-bottom: 3px; }
 .btn { appearance: none; border: 0; border-radius: 14px; padding: 12px 14px; font: 800 15px var(--body); cursor: pointer; color: #fff; background: var(--berry); flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 0 #9c1428; transition: transform .08s; }
 .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #9c1428; }
 .btn.ghost { background: rgba(255,255,255,.08); color: var(--snow); box-shadow: 0 4px 0 rgba(0,0,0,.35); }
@@ -389,11 +392,12 @@ async function loadTasks() {
   const open = TASKS.filter(t => t.status !== 'approved').length
   $('taskCount').textContent = TASKS.length ? `${open} open` : ''
   if (!TASKS.length) { $('tasks').innerHTML = `<div class="card empty">${icon('tree')}New tasks drop soon. Check back later.</div>`; return }
-  TASKS.sort((a, b) => (a.status === 'approved') - (b.status === 'approved'))
+  // The required channel task always sits first until it is done; everything else stays locked behind it.
+  TASKS.sort((a, b) => (b.required && b.status !== 'approved') - (a.required && a.status !== 'approved') || (a.status === 'approved') - (b.status === 'approved'))
   $('tasks').innerHTML = TASKS.map((t, i) => `
-    <div class="card task" data-id="${t.id}" style="animation-delay:${i * .06}s">
-      <div class="ico ${t.type}">${icon(t.type)}</div>
-      <div style="min-width:0"><h3>${esc(t.title)}</h3><div class="brand">${esc(t.brand || '')}</div></div>
+    <div class="card task${t.required && t.status !== 'approved' ? ' req' : ''}${t.locked ? ' locked' : ''}" data-id="${t.id}" style="animation-delay:${i * .06}s">
+      <div class="ico ${t.type}">${icon(t.locked ? 'lock' : t.type)}</div>
+      <div style="min-width:0">${t.required && t.status !== 'approved' ? `<span class="must">${icon('lock')}Required first</span>` : ''}<h3>${esc(t.title)}</h3><div class="brand">${esc(t.brand || '')}</div></div>
       <div class="reward">+${naira(t.reward)}</div>
       <div class="act">${actions(t)}</div>
     </div>`).join('')
@@ -402,6 +406,7 @@ async function loadTasks() {
 function actions(t) {
   if (t.status === 'approved') return `<span class="pill ok">${icon('check')}Done</span>`
   if (t.status === 'pending') return `<span class="pill wait">${icon('clock')}In review</span>`
+  if (t.locked) return `<div class="note">${icon('lock')} Join the MerryDrop channel above to unlock this task.</div>`
   const note = t.status === 'rejected' ? `<div class="note">Not approved: ${esc(t.note)} You can try again.</div>` : ''
   if (t.type === 'telegram') return `${note}<button class="btn ghost" data-do="open">${icon('open')}Join</button><button class="btn" data-do="claim">${icon('check')}Verify</button>`
   if (t.type === 'visit') return `${note}<button class="btn ghost" data-do="open">${icon('open')}Open</button><button class="btn" data-do="claim">${icon('gift')}Claim</button>`

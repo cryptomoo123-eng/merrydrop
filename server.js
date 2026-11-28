@@ -35,6 +35,14 @@ const db = await openStore().catch(e => {
 })
 if (!(await db.findOne('meta', { id: 'budget' }))) await db.insert('meta', { id: 'budget', spent: 0 })
 
+// The must-do task: join the official channel. Telegram confirms membership; nothing is taken on trust.
+// It unlocks every other task and is re-checked before each withdrawal.
+const chanName = env('REQUIRED_CHANNEL', 'merrydrop').trim().replace(/^https?:\/\/t\.me\//i, '').replace(/^@+/, '')
+const REQ = { id: 'join-channel', chat: '@' + chanName, url: `https://t.me/${chanName}`, reward: Number(env('REQUIRED_REWARD', 50)) }
+if (!(await db.findOne('tasks', { id: REQ.id })))
+  await db.insert('tasks', { id: REQ.id, title: 'Join the official MerryDrop channel', brand: 'Required · verified automatically', type: 'telegram', chat: REQ.chat, url: REQ.url, reward: REQ.reward, required: true, active: true, sort: -1000, createdAt: new Date().toISOString() })
+const requiredDone = async tgId => !!(await db.findOne('completions', { userId: tgId, taskId: REQ.id, status: 'approved' }))
+
 const now = () => new Date().toISOString()
 const today = () => new Date().toISOString().slice(0, 10)
 const uid = (p) => p + crypto.randomBytes(4).toString('hex').toUpperCase()
@@ -122,6 +130,9 @@ async function botLoop() {
   if (!CFG.botToken || !CFG.appUrl) return console.log('[bot] not started (needs BOT_TOKEN and APP_URL)')
   await tg('deleteWebhook', {}).catch(() => {})
   await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: 'MerryDrop', web_app: { url: CFG.appUrl } } }).catch(e => console.warn('[bot] menu', e.message))
+  // The required-channel check only works if the bot is an admin of that channel. Say so loudly if not.
+  try { const bot = await tg('getMe', {}); const m = await tg('getChatMember', { chat_id: REQ.chat, user_id: bot.id }); console.log(m.status === 'administrator' ? `[bot] can verify joins in ${REQ.chat}` : `[bot] WARNING: make @${bot.username} an admin of ${REQ.chat}, or the required task cannot be verified`) }
+  catch (e) { console.warn(`[bot] WARNING: cannot check ${REQ.chat} (${e.message}). Add the bot as an admin of the channel.`) }
   console.log('[bot] polling for messages')
   let offset = 0
   for (;;) {
@@ -178,18 +189,20 @@ app.get('/api/tasks', authed(async (req, user) => {
   const tasks = await db.find('tasks', { active: true }, { sort: { sort: 1 } })
   const mine = await db.find('completions', { userId: user.tgId })
   const by = Object.fromEntries(mine.map(c => [c.taskId, c]))
+  const unlocked = by[REQ.id]?.status === 'approved'
   const out = []
   for (const t of tasks) {
     if (t.maxCompletions && !by[t.id] && (await db.count('completions', { taskId: t.id, status: { $in: ['approved', 'pending'] } })) >= t.maxCompletions) continue  // slots gone
     const c = by[t.id]
     out.push({ id: t.id, title: t.title, brand: t.brand, type: t.type, url: t.url, reward: t.reward, proofHint: t.proofHint || '',
-      status: c ? c.status : 'open', startedAt: c?.startedAt || null, note: c?.note || '' })
+      status: c ? c.status : 'open', startedAt: c?.startedAt || null, note: c?.note || '', required: t.id === REQ.id, locked: t.id !== REQ.id && !unlocked })
   }
   return out
 }))
 
 app.post('/api/tasks/:id/start', authed(async (req, user) => {
   const t = await db.findOne('tasks', { id: req.params.id, active: true }); if (!t) throw new UserError('Task not found', 404)
+  if (t.id !== REQ.id && !(await requiredDone(user.tgId))) throw new UserError('Join the MerryDrop channel first. It unlocks every other task.', 403)
   const c = await db.findOne('completions', { userId: user.tgId, taskId: t.id })
   if (!c) await db.insert('completions', { id: uid('C'), userId: user.tgId, taskId: t.id, status: 'started', reward: t.reward, startedAt: now(), createdAt: now() })
   return { ok: true }
@@ -197,6 +210,8 @@ app.post('/api/tasks/:id/start', authed(async (req, user) => {
 
 app.post('/api/tasks/:id/claim', authed(async (req, user) => {
   const t = await db.findOne('tasks', { id: req.params.id, active: true }); if (!t) throw new UserError('Task not found', 404)
+  const isReq = t.id === REQ.id
+  if (!isReq && !(await requiredDone(user.tgId))) throw new UserError('Join the MerryDrop channel first. It unlocks every other task.', 403)
   let c = await db.findOne('completions', { userId: user.tgId, taskId: t.id })
   if (c && ['approved', 'pending'].includes(c.status)) throw new UserError(c.status === 'approved' ? 'Already claimed.' : 'Already submitted, waiting for review.')
   if (!c) { c = { id: uid('C'), userId: user.tgId, taskId: t.id, status: 'started', reward: t.reward, startedAt: now(), createdAt: now() }; await db.insert('completions', c) }
@@ -204,7 +219,14 @@ app.post('/api/tasks/:id/claim', authed(async (req, user) => {
   if (t.type === 'telegram') {
     let joined = false
     try { joined = CFG.dev && req.query.dev ? true : await isMember(t.chat, user.tgId) } catch (e) { console.warn('[task] member check', t.chat, e.message); throw new UserError('Could not check right now. Try again in a minute.') }
-    if (!joined) throw new UserError('We can\'t see you in the group yet. Join, then tap Verify.')
+    if (!joined) {
+      // Every false "I joined" is counted. Saying so plainly is what keeps people honest.
+      const fails = ((c.failedChecks || 0) + 1); await db.update('completions', { id: c.id }, { $set: { failedChecks: fails, lastFailedAt: now() } })
+      if (fails >= 3) console.warn(`[task] ${user.tgId} failed membership check ${fails}x on ${t.id}`)
+      throw new UserError(fails >= 3
+        ? `You still haven't joined ${isReq ? 'the MerryDrop channel' : 'this group'}. Our system checks every claim with Telegram. Repeated false claims can get your account suspended.`
+        : `You haven't joined ${isReq ? 'the MerryDrop channel' : 'this group'} yet. We check every join automatically with Telegram. Tap Join, join, then tap Verify.`)
+    }
   } else if (t.type === 'visit') {
     const secs = (Date.now() - new Date(c.startedAt).getTime()) / 1000
     if (secs < CFG.visitSeconds) throw new UserError(`Spend a little longer on it. Try again in ${Math.ceil(CFG.visitSeconds - secs)}s.`)
@@ -218,7 +240,7 @@ app.post('/api/tasks/:id/claim', authed(async (req, user) => {
   // Auto-verified tasks: lock the completion first so a double tap can't pay twice, then credit
   const locked = await db.updateIf('completions', { id: c.id, status: { $in: ['started', 'rejected'] } }, { $set: { status: 'approved', approvedAt: now() } })
   if (!locked) throw new UserError('Already claimed.')
-  try { await credit(user.tgId, t.reward, `task ${t.id}`) } catch (e) { await db.update('completions', { id: c.id }, { $set: { status: 'started' } }); throw e }
+  try { await credit(user.tgId, t.reward, `task ${t.id}`, { skipCap: isReq }) } catch (e) { await db.update('completions', { id: c.id }, { $set: { status: 'started' } }); throw e }
   await onTaskApproved(user.tgId)
   return { status: 'approved', message: `+₦${t.reward} added to your balance.` }
 }))
@@ -233,6 +255,10 @@ app.post('/api/withdraw', authed(async (req, user) => {
   if (accountNumber.length !== 10) throw new UserError('Account number must be 10 digits.')
   if (!(amount >= CFG.minWithdraw)) throw new UserError(`Minimum withdrawal is ₦${CFG.minWithdraw.toLocaleString()}.`)
   if (await db.findOne('withdrawals', { tgId: user.tgId, status: 'pending' })) throw new UserError('You already have a withdrawal being processed.')
+  // Leaving the channel after collecting the reward is caught here.
+  let stillIn = true
+  try { stillIn = CFG.dev && req.query.dev ? true : await isMember(REQ.chat, user.tgId) } catch (e) { console.warn('[withdraw] member check', e.message); throw new UserError('Could not confirm your account right now. Try again in a minute.') }
+  if (!stillIn) throw new UserError('You left the MerryDrop channel. Rejoin it to withdraw. Membership is checked automatically.')
   // Take the money off the balance first; this only succeeds if the balance still covers it
   const ok = await db.updateIf('users', { tgId: user.tgId, balance: { $gte: amount } }, { $inc: { balance: -amount } })
   if (!ok) throw new UserError('Not enough balance.')
